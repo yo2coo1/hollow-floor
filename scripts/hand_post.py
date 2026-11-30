@@ -159,6 +159,36 @@ def done(data, post_id, url):
         print("cross-queue failed:", e)
 
 
+def tiktok_due(data):
+    """YouTube is posted by the cloud: list videos live on YouTube but not yet on TikTok, oldest first, with a posting copy."""
+    con = sqlite3.connect(Path(data) / "data" / "hollowfloor.db"); con.row_factory = sqlite3.Row
+    rows = con.execute("""SELECT t.id, t.caption, v.story_id, v.part, v.file_path, v.artifact, v.seconds FROM posts y JOIN posts t ON t.video_id=y.video_id
+                          JOIN videos v ON v.id=y.video_id WHERE y.platform='youtube' AND y.status='posted' AND t.platform='tiktok'
+                          AND t.status NOT IN ('posted','skipped') AND y.posted_at >= '2026-11-30' ORDER BY y.posted_at""").fetchall()
+    marked = {f.stem for f in (Path(data) / "data" / "hand_posted").glob("*.json")}
+    out = []
+    for r in rows:
+        if f"tiktok-{r['story_id']}-{r['part']}" in marked:
+            continue  # done, waiting for the next cloud run to import it
+        item = {"story": r["story_id"], "part": r["part"], "caption": r["caption"]}
+        try:
+            src = storage.ensure(r["file_path"], r["artifact"])
+            dst = ROOT / "out" / "hand" / f"post_{r['id']}.mp4"
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            made = max(f.stat().st_mtime for f in (src, src.with_name(src.name + ".from")) if f.exists())
+            if not dst.exists() or dst.stat().st_mtime < made:
+                fit(src, dst)
+            got = seconds(dst)
+            if r["seconds"] and abs(got - r["seconds"]) > 1.0:
+                dst.unlink()
+                raise RuntimeError(f"posting copy is {got:.1f}s but the approved render is {r['seconds']:.1f}s: refused")
+            item["file"] = str(dst)
+        except Exception as e:
+            item["error"] = f"{type(e).__name__}: {e}"[:300]
+        out.append(item)
+    print(json.dumps(out, indent=1, ensure_ascii=False))
+
+
 def mark(data, platform, story, part, url=""):
     """Instagram/TikTok post made by hand: tell the cloud (for the daily report's cross-platform check)."""
     assert platform in QUEUES and int(part) in (1, 2), "usage: mark <data> instagram|tiktok <story> <1|2> [url]"
@@ -183,4 +213,4 @@ def vote(data, story, winner, counts=""):
 
 if __name__ == "__main__":
     cmd, data = sys.argv[1], Path(sys.argv[2])
-    {"due": lambda: due(data), "done": lambda: done(data, *sys.argv[3:5]), "mark": lambda: mark(data, *sys.argv[3:7]), "vote": lambda: vote(data, *sys.argv[3:6])}[cmd]()
+    {"due": lambda: due(data), "done": lambda: done(data, *sys.argv[3:5]), "mark": lambda: mark(data, *sys.argv[3:7]), "vote": lambda: vote(data, *sys.argv[3:6]), "tiktok-due": lambda: tiktok_due(data)}[cmd]()

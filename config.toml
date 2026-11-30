@@ -10,7 +10,7 @@ story_types = ["haunted places", "strange neighbors", "unexplained messages", "n
 [schedule]
 stories_per_cycle = 3          # 3 Part 1s one day, 3 Part 2s the next
 part2_delay_hours = [12, 24]
-post_times_local = ["17:00", "21:00"]   # 2026-11-19: 2 a day while reach recovers after burst posting; back to ["12:00", "17:00", "21:00"] from Nov 24
+post_times_local = ["12:00", "17:00", "21:00"]   # 2026-11-19: 2 a day while reach recovers after burst posting; back to ["12:00", "17:00", "21:00"] from Nov 24
 timezone = "America/New_York"  # TODO confirm with owner
 review_period_days = 14
 review_reminder_hours = 12
@@ -57,9 +57,10 @@ double      = { voice = "am_liam",    speed = 0.85, pitch = 0.88, label = "ME?" 
 
 [posting]
 max_retries = 3
+min_hours_between_posts = 3   # cloud posts at most one YouTube video per run, at least this far apart
 platforms = ["youtube", "tiktok"]   # 2026-11-19: Instagram removed (account disabled). To bring it back, add "instagram" here and to [votes] count_platforms
 ai_label = true    # never turn off
-youtube_privacy = "hand"      # "hand" = the cloud leaves YouTube posts queued and the owner's PC posts them publicly in YouTube Studio (API uploads are forced private until the API audit is approved; then set "public")
+youtube_privacy = "public"      # "hand" = the cloud leaves YouTube posts queued and the owner's PC posts them publicly in YouTube Studio (API uploads are forced private until the API audit is approved; then set "public")
 tiktok_private = true          # same for TikTok until its app audit
 
 [paths]

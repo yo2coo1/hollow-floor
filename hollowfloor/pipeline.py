@@ -226,9 +226,17 @@ def step_post(con, now, dry_run=False):
         log.info("paused from Discord: not posting"); return
     rows = con.execute("SELECT p.*, v.file_path, v.thumbnail_path, v.story_id, v.part, v.artifact FROM posts p JOIN videos v ON v.id=p.video_id "
                        "WHERE p.status='queued' AND v.status='approved' AND p.scheduled_at <= ? ORDER BY p.scheduled_at", (iso(now),)).fetchall()
+    last = con.execute("SELECT MAX(posted_at) FROM posts WHERE platform='youtube' AND status='posted'").fetchone()[0]
+    yt_ok = not last or now - parse(last) >= timedelta(hours=P.get("min_hours_between_posts", 3))
     for p in rows:
         if p["platform"] == "youtube" and P.get("youtube_privacy") == "hand":
             continue  # posted publicly by hand in YouTube Studio from the owner's PC (scripts/hand_post.py); see step_hand_posted
+        if p["platform"] == "youtube":
+            # never burst: one YouTube post per run, hours apart, even when a backlog is overdue (2026-11-16: bursts buried
+            # every video after the first and got Instagram disabled). The rest wait for the next slot.
+            if not yt_ok:
+                continue
+            yt_ok = False
         ready, why = platform_ready(con, p["platform"])
         if not ready:
             con.execute("UPDATE posts SET status='blocked', error=? WHERE id=?", (why, p["id"])); con.commit(); continue
