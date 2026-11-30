@@ -76,12 +76,14 @@ def _llm(prompt, temperature=0.9):
                                          data=json.dumps(body).encode(), method="POST",
                                          headers={"Content-Type": "application/json", "x-goog-api-key": key})
             try:
-                with urllib.request.urlopen(req, timeout=180) as r:
+                with urllib.request.urlopen(req, timeout=300) as r:
                     out = json.loads(r.read()); break
             except urllib.error.HTTPError as e:
                 if e.code not in (404, 429, 500, 503):
                     raise
                 last = f"{m}: HTTP {e.code}"
+            except (TimeoutError, urllib.error.URLError) as e:  # a busy model can stall instead of answering 503
+                last = f"{m}: {type(e).__name__}"
         if out:
             break
         time.sleep(30 * (attempt + 1))
