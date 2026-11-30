@@ -7,6 +7,8 @@ import difflib
 import json
 import random
 import re
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -63,14 +65,28 @@ def _llm(prompt, temperature=0.9):
     key = secret("LLM_API_KEY")
     if not key:
         raise RuntimeError("LLM_API_KEY is empty: the story writer needs a free Gemini API key")
-    w = CONFIG.get("writer", {})
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{w.get('model', 'gemini-2.5-flash')}:generateContent"
+    # "latest" aliases never go stale (2026-11-30: gemini-2.5-flash was closed to new keys); busy = try again, then the next model
+    models = CONFIG.get("writer", {}).get("models", ["gemini-flash-latest", "gemini-3.8-flash", "gemini-flash-lite-latest"])
     body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {"temperature": temperature, "responseMimeType": "application/json"}}
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
-                                 headers={"Content-Type": "application/json", "x-goog-api-key": key})
-    with urllib.request.urlopen(req, timeout=180) as r:
-        out = json.loads(r.read())
+    out, last = None, None
+    for attempt in range(3):
+        for m in models:
+            req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent",
+                                         data=json.dumps(body).encode(), method="POST",
+                                         headers={"Content-Type": "application/json", "x-goog-api-key": key})
+            try:
+                with urllib.request.urlopen(req, timeout=180) as r:
+                    out = json.loads(r.read()); break
+            except urllib.error.HTTPError as e:
+                if e.code not in (404, 429, 500, 503):
+                    raise
+                last = f"{m}: HTTP {e.code}"
+        if out:
+            break
+        time.sleep(30 * (attempt + 1))
+    if not out:
+        raise RuntimeError(f"Gemini busy or unavailable ({last}); the next run tries again")
     text = out["candidates"][0]["content"]["parts"][0]["text"]
     return json.loads(re.sub(r"^```(?:json)?|```$", "", text.strip()))
 
