@@ -103,7 +103,7 @@ jobs:
       - name: Keep new renders for later runs (5 days)
         if: always() && hashFiles('out/_new/**') != ''
         uses: actions/upload-artifact@v4
-        with: {name: "renders-${{ github.run_id }}", path: out/renders.enc, retention-days: 5}
+        with: {name: "renders-${{ github.run_id }}", path: out/renders.enc, retention-days: 21}
       - name: Save database and status
         if: always() && !(github.event_name == 'workflow_dispatch' && inputs.scratch)
         run: |

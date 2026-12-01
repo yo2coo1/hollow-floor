@@ -470,8 +470,25 @@ def weekly(con, now):
     return not probs
 
 
+def step_rerender(con):
+    """Render artifacts expire (2026-11-30: a backlog outlived the 5-day limit, and 4 approved videos could not post).
+    Re-render each lost video from its approved story file and put its posts back in the queue. It was already
+    approved, so it is not reviewed again."""
+    for (vid,) in con.execute("SELECT DISTINCT video_id FROM posts WHERE status='failed' AND error LIKE '%not found (expired?)%'").fetchall():
+        v = con.execute("SELECT story_id, part, branch FROM videos WHERE id=?", (vid,)).fetchone()
+        key = "part1" if v["part"] == 1 else f"part2{v['branch']}"
+        con.execute("UPDATE videos SET status='pending' WHERE id=?", (vid,)); con.commit()
+        render_part(con, v["story_id"], story_file(v["story_id"]), key)
+        con.execute("UPDATE videos SET status='approved' WHERE id=?", (vid,))
+        con.execute("UPDATE posts SET status='queued', attempts=0, error=NULL WHERE video_id=? AND status='failed' AND error LIKE '%not found (expired?)%'", (vid,))
+        con.commit()
+        log.info("re-rendered story %s %s (its render had expired)", v["story_id"], key)
+
+
 def needs_render(con, now):
     """Cheap check the workflow runs first, so the heavy render tools are only installed when needed."""
+    if con.execute("SELECT 1 FROM posts WHERE status='failed' AND error LIKE '%not found (expired?)%'").fetchone():
+        return True  # an approved video's render expired before it posted: step_rerender makes it again
     if not S.get("hold_new_part1") and [t for t in next_part1_slots(con, now) if iso(t) not in taken_slots(con)]:
         return True
     if list((ROOT / "data" / "hand_posted").glob("vote-*.json")):  # a PC vote may change an ending: Part 2 re-renders
@@ -511,7 +528,7 @@ def tick(dry_run=False, write=True):
     now = utcnow()
     done, ok = [], True
     for name, fn in [("tokens", lambda: step_tokens(con, now)), ("reviews", lambda: step_reviews(con, now)), ("hand", lambda: step_hand_posted(con)), ("inbox", lambda: step_inbox(con)), ("plan", lambda: step_plan_part1(con, now, write)),
-                     ("votes", lambda: step_votes(con, now)), ("post", lambda: step_post(con, now, dry_run)),
+                     ("votes", lambda: step_votes(con, now)), ("rerender", lambda: step_rerender(con)), ("post", lambda: step_post(con, now, dry_run)),
                      ("metrics", lambda: __import__("hollowfloor.analytics", fromlist=["x"]).step_metrics(con, now)),
                      ("autopilot", lambda: autopilot_notice(con, now)), ("summary", lambda: step_daily_summary(con, now))]:
         try:

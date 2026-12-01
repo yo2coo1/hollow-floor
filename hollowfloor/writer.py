@@ -136,7 +136,9 @@ The channel owner rejected earlier videos for these reasons; avoid repeating the
 def _write_prompt(idea, problems=None):
     ex = _examples(idea.get("story_type"))
     recent = [{"slug": r.get("slug"), "type": r.get("story_type"), **(r.get("style") or {})} for r in story.recent_stories({})]
-    fix = f"\nYour previous attempt had these problems; fix all of them:\n- " + "\n- ".join(problems) if problems else ""
+    fix = f"\n\nYour previous attempt had these problems; fix all of them:\n- " + "\n- ".join(problems) if problems else ""
+    lo, hi = CONFIG["video"]["words_min"], CONFIG["video"]["words_max"]
+    mid = (lo + hi) // 2 + 5
     return f"""{RULES}
 
 {CRAFT}
@@ -158,10 +160,12 @@ Scene rules (the renderer only knows these):
   a "dryer" (washer/dryer, door faces +z) takes "spin" [[t,turns per second]] (about 1 = running, 0 = stopped).
 - A new shot at least every 3-4 seconds (about every 10 words). Use "red" + "flash" events and a "hit" sound on the big scare.
 - Titles: under 60 characters, end with "(Part 1)" / "(Part 2)". Thumbnails: 2-4 words. 3-5 hashtags.
-{fix}
-
 Example story (format reference only; write something completely different):
-{ex}"""
+{ex}
+
+LENGTH (the most common reason stories are rejected): each of scripts.part1, scripts.part2A and scripts.part2B must be
+{lo}-{hi} spoken words, not counting [pause]/[scare]/mood tags. Aim for about {mid} words each: write the part, count the
+words, and add sentences until it is long enough. Under {lo} words is rejected.{fix}"""
 
 
 def score(s, llm=_llm):
@@ -176,13 +180,16 @@ def write_one(con, llm=_llm, min_score=7):
     """Returns a saved story id, trying ideas in order until one passes every gate (each idea gets one rewrite)."""
     for idea in ideas(con, llm)[:5]:
         problems = None
-        for attempt in range(2):
+        for attempt in range(3):
             try:
                 s = llm(_write_prompt(idea, problems), temperature=0.8)
             except Exception as e:
                 problems = [f"invalid JSON or API error: {e}"]
                 continue
-            problems = story.all_problems(s, con)
+            try:
+                problems = story.all_problems(s, con)
+            except Exception as e:  # a malformed answer (missing "parts", a choice without "B"...) is just a failed attempt
+                problems = [f"the JSON did not match the example's structure ({type(e).__name__}: {e}); copy its structure exactly"]
             if not problems:
                 q = score(s, llm)
                 low = [k for k in ("hook", "clarity", "pacing", "safety") if q.get(k, 0) < min_score]
@@ -198,5 +205,5 @@ def write_one(con, llm=_llm, min_score=7):
                     return sid, path
                 problems = [f"editor scored {k} {q.get(k)} (<{min_score}): {q.get('notes', '')}" for k in low]
             log.warning("idea '%s' attempt %d failed: %s", idea["premise"][:60], attempt + 1, problems[:3])
-        db.log_error(con, "writer", f"rejected idea after 2 tries: {idea['premise'][:120]} :: {problems[:3]}")
+        db.log_error(con, "writer", f"rejected idea after 3 tries: {idea['premise'][:120]} :: {problems[:3]}")
     raise RuntimeError("no idea passed the gates")
