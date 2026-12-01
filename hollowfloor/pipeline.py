@@ -213,6 +213,8 @@ def step_reviews(con, now):
             fb = json.loads(db.kv_get(con, "owner_feedback", "[]"))
             fb.append({"story": v["story_id"], "part": v["part"], "reason": reason, "at": iso(now)})
             db.kv_set(con, "owner_feedback", json.dumps(fb[-50:]))  # the writer reads these to improve the next stories
+        elif not in_review_period(con, now):  # owner 2026-12-01: no more approvals; videos still waiting post by themselves
+            con.execute("UPDATE videos SET status='approved' WHERE id=?", (v["id"],))
         elif not v["reminded"] and parse(v["review_sent_at"]) and now - parse(v["review_sent_at"]) >= timedelta(hours=S["review_reminder_hours"]):
             discord.alert(f"⏰ Reminder: a video is still waiting for your ✅ or ❌ in #reviews (story {v['story_id']}, Part {v['part']}). It won't post until you answer.")
             con.execute("UPDATE videos SET reminded=1 WHERE id=?", (v["id"],))
