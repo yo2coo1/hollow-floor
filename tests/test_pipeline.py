@@ -43,6 +43,8 @@ pipeline.P["youtube_privacy"] = "public"  # this test covers cloud posting, not 
 pipeline.PLATFORMS = ["youtube", "tiktok", "instagram"]  # covers all three whatever the live config is
 pipeline.S["hold_new_part1"] = False  # the test plans new Part 1s whatever the live setting is
 pipeline.S["review_period_days"] = 14  # the test covers the review flow whatever the live setting is
+for _k in ("TIKTOK_REFRESH_TOKEN", "INSTAGRAM_ACCESS_TOKEN"):
+    os.environ.pop(_k, None)  # a local .env may hold test logins; this test expects both platforms not connected
 pipeline.S["post_times_local"] = ["12:00", "17:00", "21:00"]  # the test expects 3 slots whatever the live pace is
 con = db.connect()
 q = lambda sql, *a: con.execute(sql, a).fetchall()
