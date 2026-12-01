@@ -7,6 +7,7 @@ Tokens: access token lasts ~24 h, refresh token ~1 year; refreshed on every run.
 import json
 import math
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -29,9 +30,13 @@ def _call(method, path, token=None, body=None, form=None, data=None, headers=Non
     if form is not None:
         data, h["Content-Type"] = urllib.parse.urlencode(form).encode(), "application/x-www-form-urlencoded"
     url = path if path.startswith("http") else API + path
-    with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=h, method=method), timeout=300) as r:
-        raw = r.read()
-        return json.loads(raw) if raw else {}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=h, method=method), timeout=300) as r:
+            raw = r.read()
+            return json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as e:  # TikTok explains refusals in the body (e.g. unaudited_client_can_only_post_to_private_accounts)
+        err = (json.loads(e.read() or b"{}").get("error") or {})
+        raise RuntimeError(f"TikTok {e.code}: {err.get('code', '')} {err.get('message', '')}".strip()) from None
 
 
 def connect_url():
