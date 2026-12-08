@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { buildScene, cameraAt, drawOverlay } from '/render/lib.js';
 
-let R, out, ctx, built, cam, spec, fx;
+let R, out, ctx, built, cam, spec, fx, acc;
 
 // Film look, applied to the finished (tone-mapped) frame: contrast curve, cool shadows / warm highlights, lens fringing at the edges,
 // vignette and grain. Grain is seeded by t so every frame still renders identically in any order.
@@ -30,7 +30,7 @@ const Cinema = {
 const draw = (t) => fx ? fx.render(t) : R.render(built.scene, cam);
 window.HF = {
   load(s, W, H) {
-    spec = s;
+    spec = s; acc = null;
     // quality knobs (spec.quality): the 3D can be drawn at a lower internal size and scaled up; text stays full-size
     const q = Object.assign({ aa: true, shadows: 'pcf', scale: 1 }, spec.quality || {});
     R = new THREE.WebGLRenderer({ antialias: q.aa, preserveDrawingBuffer: true });
@@ -84,10 +84,28 @@ window.HF = {
     return r;
   },
   frame(t, mode) {
-    built.update(t);
-    const shot = cameraAt(cam, spec.shots, t, spec.duration);
-    draw(t);
-    ctx.drawImage(R.domElement, 0, 0, out.width, out.height);
+    const n = mode ? 1 : (spec.blur?.samples || 1);
+    if (n > 1) {
+      // motion blur: average n subframes spread over the shutter, clamped to this shot so a hard cut never smears
+      const fps = spec.fps || 24, sh = spec.blur.shutter ?? 0.5;
+      let a = 0, b = spec.duration;
+      for (const s of spec.shots) { if (s.t <= t) a = s.t; else { b = s.t; break; } }
+      acc ||= Object.assign(document.createElement('canvas'), { width: R.domElement.width, height: R.domElement.height });
+      const ac = acc.getContext('2d');
+      for (let k = 0; k < n; k++) {
+        const tk = Math.min(b - 1e-4, Math.max(a, t + ((k + 0.5) / n - 0.5) * sh / fps));
+        built.update(tk); cameraAt(cam, spec.shots, tk, spec.duration);
+        draw(t);  // grain seeded by the frame time, so it does not average away
+        ac.globalAlpha = 1 / (k + 1); ac.drawImage(R.domElement, 0, 0);
+      }
+      ctx.drawImage(acc, 0, 0, out.width, out.height);
+      built.update(t);
+    } else {
+      built.update(t);
+      cameraAt(cam, spec.shots, t, spec.duration);
+      draw(t);
+      ctx.drawImage(R.domElement, 0, 0, out.width, out.height);
+    }
     drawOverlay(ctx, spec, t, out.width, out.height, mode);
     return out.toDataURL('image/jpeg', 0.92).slice(23);
   },

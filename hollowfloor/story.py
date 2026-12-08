@@ -8,7 +8,7 @@ import json
 import re
 
 from . import db
-from .config import CONFIG
+from .config import CONFIG, ROOT
 
 TAG = re.compile(r"\[(pause|scare)\]")
 # Content gate (section 13): words that should never appear in a Hollow Floor script.
@@ -162,7 +162,7 @@ def scene_for(story, key):
         lights.setdefault("ambient", look["ambient"]); lights.setdefault("moon", look["moon"])
         fog["color"] = look["fog_color"]; fog.setdefault("density", look["fog_density"])
     if style:
-        s["style"] = {k: style.get(k) for k in ("camera", "pacing")}
+        s["style"] = {k: style.get(k) for k in ("camera", "pacing", "look", "setting")}
     return s
 
 
@@ -170,6 +170,10 @@ PROP_TYPES = {"door", "bulb", "window", "bed", "table", "chair", "tv", "phone", 
 SHOT_TPLS = {"wide", "push", "face", "ots", "low", "insert", "peephole", "pov"}
 EVENT_TYPES = {"flicker", "blackout", "dim", "off", "red", "flash", "peephole", "cctv"}
 SFX_TYPES = {"footsteps", "creak", "hit", "buzz", "knock", "ring"}
+try:  # v3: any sound in the sfx/ library may be cued by name too (door_slam, phone_vibrate, chain, ...)
+    SFX_TYPES |= {k for k, v in json.loads((ROOT / "sfx" / "manifest.json").read_text()).items() if not v["bed"]}
+except FileNotFoundError:
+    pass
 
 
 def scene_problems(story):

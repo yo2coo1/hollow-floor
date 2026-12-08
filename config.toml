@@ -112,3 +112,8 @@ pacing = { "slow-burn" = 3.95, steady = 3.4, frantic = 2.5 }                    
 scale = 0.75
 shadows = "basic"   # "pcf" = softer shadow edges, ~2x slower on CPU
 fps = 24
+blur_samples = 4   # motion blur: subframes per frame (1 = off). Cost scales with it; 4 measured below
+shutter = 0.5      # 180-degree film shutter
+
+[sound]
+engine = "v3"   # v3 = Earshot library in sfx/, foley on foot plants, risers, planned silence and layered hits on scares; "v2" = the old numpy-only mix

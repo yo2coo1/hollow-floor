@@ -1,0 +1,38 @@
+# Installs everything with scripts/setup.sh on a fresh runner, tests every tool and writes a pass/fail table to the run summary.
+# Posts nothing and saves nothing. Runs when the setup files change on a work branch, or by hand.
+name: setup-check
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: [scripts/setup.sh, scripts/toolcheck.py, .github/workflows/setup-check.yml, requirements-*.txt]
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # only checked for being set; values never printed
+      DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+      DISCORD_ALERTS_CHANNEL_ID: ${{ secrets.DISCORD_ALERTS_CHANNEL_ID }}
+      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+      YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+      TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+      CHROME_PATH: /usr/bin/google-chrome
+      PUPPETEER_SKIP_DOWNLOAD: "1"
+      HF_EARSHOT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm}
+      - name: Setup (first run)
+        run: bash scripts/setup.sh
+      - name: Setup again (must be safe to re-run)
+        run: bash scripts/setup.sh
+      - name: Tool check
+        run: python scripts/toolcheck.py --render | tee -a "$GITHUB_STEP_SUMMARY"

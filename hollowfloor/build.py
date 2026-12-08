@@ -8,7 +8,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from . import audio, director, voice
+from . import audio, director, sound, voice
 from .config import CONFIG, ROOT
 
 REF = re.compile(r"^(?:(scare\d+|end)|w:([\w']+))([+-]\d+(?:\.\d+)?)?$")
@@ -34,7 +34,25 @@ def resolve(obj, markers, words):
     return t_of(obj) if isinstance(obj, str) else obj
 
 
-def build(scene_path, script, out_mp4, scale=1.0):
+def snap_cuts(shots, hits, duration, lo=0.5, hi=4.0, reach=1.2):
+    """Hard cuts timed to sound: moves the nearest cut onto each scare hit when every shot stays lo..hi s long.
+    -> the hits that could not get a cut (the quality gate reports them)."""
+    missed = []
+    for h in hits:
+        best = None
+        for i in range(1, len(shots)):
+            d = abs(shots[i]["t"] - h)
+            prev, nxt = shots[i - 1]["t"], shots[i + 1]["t"] if i + 1 < len(shots) else duration
+            if d <= reach and lo <= h - prev <= hi and lo <= nxt - h <= hi and (best is None or d < best[0]):
+                best = (d, i)
+        if best:
+            shots[best[1]]["t"] = h
+        else:
+            missed.append(h)
+    return missed
+
+
+def build(scene_path, script, out_mp4, scale=1.0, attempt=0):
     """scene_path: a scene JSON file or an already-loaded scene dict."""
     v = CONFIG["voice"]
     out = Path(out_mp4); work = out.with_suffix("")
@@ -48,13 +66,23 @@ def build(scene_path, script, out_mp4, scale=1.0):
     # owner 2026-11-16: every part clears TikTok's 1-minute line; a short part holds its last frame (choice/end card) longer
     scene["duration"] = max(scene["duration"], CONFIG["video"]["min_seconds"])
     scene = director.apply(scene)
+    sv3 = CONFIG.get("sound", {}).get("engine") == "v3"
+    fps = scene.get("fps") or CONFIG.get("render", {}).get("fps", 24)
+    if sv3:
+        splan = sound.plan(scene, markers, fps, salt=attempt)  # a retry gets other takes and bed offsets
+        splan["uncut_hits"] = snap_cuts(scene["shots"], splan["hits"], scene["duration"])
     scene["captions"] = words
     r_cfg = CONFIG.get("render", {})
     scene.setdefault("quality", {"aa": True, "shadows": r_cfg.get("shadows", "basic"), "scale": r_cfg.get("scale", 0.75)})
     scene.setdefault("fps", r_cfg.get("fps", 24))
+    if r_cfg.get("blur_samples", 1) > 1:  # motion blur: subframes over a 180-degree shutter, never across a cut
+        scene.setdefault("blur", {"samples": r_cfg["blur_samples"], "shutter": r_cfg.get("shutter", 0.5)})
     (work / "scene.resolved.json").write_text(json.dumps(scene, indent=1))
     mix = work / "mix.wav"
-    audio.mix(narr, mix, duration=scene["duration"], events=scene.get("audio", []), voice_meta=f'{v["engine"]}:{v["voice_id"]}')
+    if sv3:
+        sound.mix(narr, mix, splan, voice_meta=f'{v["engine"]}:{v["voice_id"]}')
+    else:
+        audio.mix(narr, mix, duration=scene["duration"], events=scene.get("audio", []), voice_meta=f'{v["engine"]}:{v["voice_id"]}')
     subprocess.run(["node", str(ROOT / "render/render.js"), str(work / "scene.resolved.json"), str(out), "--audio", str(mix), "--scale", str(scale)], check=True)
     last = max((t for k, t in markers.items() if k.startswith("scare")), default=scene["duration"] / 2)
     # thumbnails A/B: a scene may pick its own moments ("thumbAt": ["w:steps+0.2", "scare1-0.5"]), else the tensest frames

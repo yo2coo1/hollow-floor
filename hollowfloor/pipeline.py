@@ -101,11 +101,18 @@ def render_part(con, sid, s, key):
     from . import build
     out = ROOT / "out" / f"story_{sid:04d}"
     out.mkdir(parents=True, exist_ok=True)
-    r = build.build(story.scene_for(s, key), s["scripts"][key], str(out / f"{key}.mp4"))
-    # technical gate (section 13): plays, 9:16, length, audible narration
-    tech = technical_check(out / f"{key}.mp4")
-    if tech:
-        raise RuntimeError(f"technical check failed for story {sid} {key}: {tech}")
+    # quality gate: technical check + qc (audio, picture, captions, sync); up to 3 tries, every result logged
+    for attempt in range(3):
+        r = build.build(story.scene_for(s, key), s["scripts"][key], str(out / f"{key}.mp4"), attempt=attempt)
+        probs = technical_check(out / f"{key}.mp4")
+        if CONFIG.get("sound", {}).get("engine") == "v3":
+            from . import qc
+            probs += qc.check(out / f"{key}.mp4", out / key)["problems"]
+        log_qc(sid, key, attempt, probs)
+        if not probs:
+            break
+    else:
+        raise RuntimeError(f"quality gate failed 3 times for story {sid} {key}: {probs}")
     th = metadata.versions(s.get("thumbs", {}).get(key, s.get("thumbnail_text", "")))
     for v, t in zip("AB", r["thumbs"]):
         subprocess.run(["node", str(ROOT / "render/render.js"), str(out / key / "scene.resolved.json"), "x", "--thumb", str(t),
@@ -117,6 +124,15 @@ def render_part(con, sid, s, key):
                 (sid, part, branch, (out / f"{key}.mp4").relative_to(ROOT).as_posix(), (out / f"{key}_thumbA.jpg").relative_to(ROOT).as_posix(), r["seconds"], db.now(), art))
     con.commit()
     return con.execute("SELECT id FROM videos WHERE story_id=? AND part=?", (sid, part)).fetchone()["id"]
+
+
+def log_qc(sid, key, attempt, probs):
+    """One line per gate result in data/logs/qc.jsonl (the private data repo)."""
+    p = ROOT / "data" / "logs" / "qc.jsonl"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with p.open("a") as f:
+        f.write(json.dumps({"at": db.now(), "story": sid, "part": key, "attempt": attempt + 1, "ok": not probs, "problems": probs}) + "\n")
+    print(f"quality gate story {sid} {key} try {attempt + 1}: {'pass' if not probs else probs}")
 
 
 def technical_check(path, min_len=20):
@@ -429,6 +445,20 @@ def step_daily_summary(con, now):
     db.kv_set(con, "summary_date", today)
 
 
+def step_queue_low(con, now, min_posts=1):
+    """Alerts once a day when nothing is queued for YouTube in the next 24 h. Checked 09:00-20:00 New York only:
+    tomorrow's videos render at the 04:17 run, so late at night an empty queue is normal."""
+    loc = now.astimezone(TZ)
+    today = loc.date().isoformat()
+    if not 9 <= loc.hour < 20 or db.kv_get(con, "queue_low_date") == today or CONFIG["schedule"].get("hold_new_part1"):
+        return
+    n = con.execute("SELECT COUNT(*) FROM posts WHERE platform='youtube' AND status='queued' AND scheduled_at <= ?",
+                    (iso(now + timedelta(hours=24)),)).fetchone()[0]
+    if n < min_posts:
+        discord.alert(f"⚠️ Queue is low: {n} YouTube post(s) queued for the next 24 h. The writer or renders may be failing; see data/status.md.")
+        db.kv_set(con, "queue_low_date", today)
+
+
 def step_tokens(con, now):
     """Daily: prove each connected platform's token still refreshes; if not, tell the owner exactly how to fix it."""
     today = now.date().isoformat()
@@ -532,7 +562,7 @@ def tick(dry_run=False, write=True):
     for name, fn in [("tokens", lambda: step_tokens(con, now)), ("reviews", lambda: step_reviews(con, now)), ("hand", lambda: step_hand_posted(con)), ("inbox", lambda: step_inbox(con)), ("plan", lambda: step_plan_part1(con, now, write)),
                      ("votes", lambda: step_votes(con, now)), ("rerender", lambda: step_rerender(con)), ("post", lambda: step_post(con, now, dry_run)),
                      ("metrics", lambda: __import__("hollowfloor.analytics", fromlist=["x"]).step_metrics(con, now)),
-                     ("autopilot", lambda: autopilot_notice(con, now)), ("summary", lambda: step_daily_summary(con, now))]:
+                     ("autopilot", lambda: autopilot_notice(con, now)), ("queue", lambda: step_queue_low(con, now)), ("summary", lambda: step_daily_summary(con, now))]:
         try:
             fn(); done.append(f"{name} ok")
         except Exception as e:  # one failing step never stops the others

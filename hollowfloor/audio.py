@@ -111,6 +111,22 @@ def _bed(n, seed=7):
     return (room + drone * 0.05).astype(np.float32)
 
 
+def loudness_gain(raw, target=-14):
+    """dB of plain gain that brings a file to -14 LUFS integrated: the common target for Shorts/Reels/TikTok.
+    Two-pass (measure, then gain): one-pass loudnorm undershoots on short clips."""
+    p = subprocess.run([FFMPEG, "-hide_banner", "-i", str(raw), "-af", f"loudnorm=I={target}:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"],
+                       capture_output=True, text=True, check=True)
+    m = json.loads(p.stderr[p.stderr.rindex("{"):p.stderr.rindex("}") + 1])
+    return target - float(m["input_i"])
+
+
+def finish(raw, out_wav, gain_db):
+    """Gain to target, then a limiter at about -1.5 dBFS catches the scare-hit peaks (loudnorm's linear mode refuses when peaks are high)."""
+    af = f"volume={gain_db:.2f}dB,alimiter=limit=0.78:level=false:attack=2:release=60"
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(raw), "-af", af, "-ar", "48000", str(out_wav)], check=True)
+    Path(raw).unlink()
+
+
 def mix(voice_wav, out_wav, duration=None, events=(), voice_meta=None):
     """events: [{"t", "type", "gain"?, "until"? (footsteps/buzz span), "every"? (footstep interval)}]."""
     voice, sr = sf.read(voice_wav, dtype="float32")
@@ -144,16 +160,7 @@ def mix(voice_wav, out_wav, duration=None, events=(), voice_meta=None):
     raw = Path(out_wav).with_suffix(".raw.wav")
     out = out / max(1e-6, np.abs(out).max()) * 0.95
     sf.write(raw, np.stack([out, out], axis=1), SR)  # stereo before measuring, so measured == delivered loudness
-    # -14 LUFS integrated, -1.5 dBTP: the common target for Shorts/Reels/TikTok, so every video plays at the same level
-    # two-pass: measure, then apply a linear gain (one-pass undershoots on short clips)
-    target = "I=-14:TP=-1.5:LRA=11"
-    p = subprocess.run([FFMPEG, "-hide_banner", "-i", str(raw), "-af", f"loudnorm={target}:print_format=json", "-f", "null", "-"],
-                       capture_output=True, text=True, check=True)
-    m = json.loads(p.stderr[p.stderr.rindex("{"):p.stderr.rindex("}") + 1])
-    # plain gain to -14 LUFS, then a limiter at -1.5 dBFS catches the scare-hit peaks (loudnorm's linear mode refuses when peaks are high)
-    af = f"volume={-14 - float(m['input_i']):.2f}dB,alimiter=limit=0.78:level=false:attack=2:release=60"
-    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(raw), "-af", af, "-ar", "48000", str(out_wav)], check=True)
-    raw.unlink()
+    finish(raw, out_wav, loudness_gain(raw))
     Path(out_wav).with_suffix(".sources.json").write_text(json.dumps({
         "voice": voice_meta or "unknown", "room_tone_and_drone": SOURCE_NOTE,
         "effects": sorted({e["type"] for e in events}), "effects_source": SOURCE_NOTE,

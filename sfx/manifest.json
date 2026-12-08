@@ -1,0 +1,1202 @@
+{
+ "bed_room": {
+  "earshot_sound": "room_tone/quiet",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "bed_room_1.ogg",
+    "seconds": 40.0,
+    "sync": 30.8877,
+    "peak_db": -10.18
+   },
+   {
+    "file": "bed_room_2.ogg",
+    "seconds": 40.0,
+    "sync": 3.5631,
+    "peak_db": -9.84
+   }
+  ],
+  "bed": true,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "bed_rain": {
+  "earshot_sound": "rain/window",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "bed_rain_1.ogg",
+    "seconds": 40.0,
+    "sync": 19.1169,
+    "peak_db": -7.33
+   },
+   {
+    "file": "bed_rain_2.ogg",
+    "seconds": 40.0,
+    "sync": 16.1173,
+    "peak_db": -6.67
+   }
+  ],
+  "bed": true,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "bed_wind": {
+  "earshot_sound": "wind/window",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "bed_wind_1.ogg",
+    "seconds": 40.0,
+    "sync": 6.0555,
+    "peak_db": -10.51
+   },
+   {
+    "file": "bed_wind_2.ogg",
+    "seconds": 40.0,
+    "sync": 26.2517,
+    "peak_db": -9.32
+   }
+  ],
+  "bed": true,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "bed_city": {
+  "earshot_sound": "city/distant",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "bed_city_1.ogg",
+    "seconds": 40.0,
+    "sync": 11.7313,
+    "peak_db": -11.56
+   },
+   {
+    "file": "bed_city_2.ogg",
+    "seconds": 40.0,
+    "sync": 25.8293,
+    "peak_db": -11.28
+   }
+  ],
+  "bed": true,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "bed_drone": {
+  "earshot_sound": "drone/dark",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "bed_drone_1.ogg",
+    "seconds": 43.132,
+    "sync": 23.5738,
+    "peak_db": -11.21
+   },
+   {
+    "file": "bed_drone_2.ogg",
+    "seconds": 43.587,
+    "sync": 21.7924,
+    "peak_db": -9.94
+   }
+  ],
+  "bed": true,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "step_wood": {
+  "earshot_sound": "step/floorboard",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "step_wood_1.ogg",
+    "seconds": 0.563,
+    "sync": 0.0872,
+    "peak_db": -1.31
+   },
+   {
+    "file": "step_wood_2.ogg",
+    "seconds": 0.551,
+    "sync": 0.0152,
+    "peak_db": -1.25
+   },
+   {
+    "file": "step_wood_3.ogg",
+    "seconds": 0.727,
+    "sync": 0.1032,
+    "peak_db": -1.84
+   },
+   {
+    "file": "step_wood_4.ogg",
+    "seconds": 0.522,
+    "sync": 0.0281,
+    "peak_db": -1.03
+   },
+   {
+    "file": "step_wood_5.ogg",
+    "seconds": 0.485,
+    "sync": 0.0602,
+    "peak_db": -1.01
+   },
+   {
+    "file": "step_wood_6.ogg",
+    "seconds": 0.625,
+    "sync": 0.0568,
+    "peak_db": -1.66
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "step_concrete": {
+  "earshot_sound": "step/concrete",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "step_concrete_1.ogg",
+    "seconds": 0.87,
+    "sync": 0.155,
+    "peak_db": -1.02
+   },
+   {
+    "file": "step_concrete_2.ogg",
+    "seconds": 0.417,
+    "sync": 0.0158,
+    "peak_db": -1.66
+   },
+   {
+    "file": "step_concrete_3.ogg",
+    "seconds": 0.87,
+    "sync": 0.1519,
+    "peak_db": -1.02
+   },
+   {
+    "file": "step_concrete_4.ogg",
+    "seconds": 0.953,
+    "sync": 0.0507,
+    "peak_db": -1.06
+   },
+   {
+    "file": "step_concrete_5.ogg",
+    "seconds": 0.338,
+    "sync": 0.0709,
+    "peak_db": -1.01
+   },
+   {
+    "file": "step_concrete_6.ogg",
+    "seconds": 0.871,
+    "sync": 0.1553,
+    "peak_db": -1.01
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "step_tile": {
+  "earshot_sound": "step/tile",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "step_tile_1.ogg",
+    "seconds": 0.614,
+    "sync": 0.0125,
+    "peak_db": -1.33
+   },
+   {
+    "file": "step_tile_2.ogg",
+    "seconds": 0.929,
+    "sync": 0.1254,
+    "peak_db": -1.11
+   },
+   {
+    "file": "step_tile_3.ogg",
+    "seconds": 0.92,
+    "sync": 0.1044,
+    "peak_db": -1.01
+   },
+   {
+    "file": "step_tile_4.ogg",
+    "seconds": 0.627,
+    "sync": 0.0148,
+    "peak_db": -1.24
+   },
+   {
+    "file": "step_tile_5.ogg",
+    "seconds": 0.624,
+    "sync": 0.0129,
+    "peak_db": -1.36
+   },
+   {
+    "file": "step_tile_6.ogg",
+    "seconds": 0.925,
+    "sync": 0.1261,
+    "peak_db": -1.1
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "step_gravel": {
+  "earshot_sound": "step/pebbles",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "step_gravel_1.ogg",
+    "seconds": 0.513,
+    "sync": 0.1036,
+    "peak_db": -1.43
+   },
+   {
+    "file": "step_gravel_2.ogg",
+    "seconds": 0.4,
+    "sync": 0.0685,
+    "peak_db": -1.03
+   },
+   {
+    "file": "step_gravel_3.ogg",
+    "seconds": 0.591,
+    "sync": 0.0205,
+    "peak_db": -1.05
+   },
+   {
+    "file": "step_gravel_4.ogg",
+    "seconds": 0.409,
+    "sync": 0.0399,
+    "peak_db": -1.42
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "step_snow": {
+  "earshot_sound": "step/powder",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "step_snow_1.ogg",
+    "seconds": 0.834,
+    "sync": 0.4642,
+    "peak_db": -1.53
+   },
+   {
+    "file": "step_snow_2.ogg",
+    "seconds": 0.856,
+    "sync": 0.4449,
+    "peak_db": -4.26
+   },
+   {
+    "file": "step_snow_3.ogg",
+    "seconds": 0.852,
+    "sync": 0.4237,
+    "peak_db": -3.1
+   },
+   {
+    "file": "step_snow_4.ogg",
+    "seconds": 0.833,
+    "sync": 0.4639,
+    "peak_db": -1.6
+   },
+   {
+    "file": "step_snow_5.ogg",
+    "seconds": 0.846,
+    "sync": 0.4115,
+    "peak_db": -4.09
+   },
+   {
+    "file": "step_snow_6.ogg",
+    "seconds": 0.848,
+    "sync": 0.4228,
+    "peak_db": -3.73
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "step_twigs": {
+  "earshot_sound": "step/twigs",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "step_twigs_1.ogg",
+    "seconds": 0.603,
+    "sync": 0.0662,
+    "peak_db": -1.52
+   },
+   {
+    "file": "step_twigs_2.ogg",
+    "seconds": 0.646,
+    "sync": 0.061,
+    "peak_db": -1.43
+   },
+   {
+    "file": "step_twigs_3.ogg",
+    "seconds": 0.819,
+    "sync": 0.1144,
+    "peak_db": -1.01
+   },
+   {
+    "file": "step_twigs_4.ogg",
+    "seconds": 0.657,
+    "sync": 0.1565,
+    "peak_db": -1.7
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "door_open": {
+  "earshot_sound": "door/opening",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "door_open_1.ogg",
+    "seconds": 1.539,
+    "sync": 0.1306,
+    "peak_db": -1.01
+   },
+   {
+    "file": "door_open_2.ogg",
+    "seconds": 1.499,
+    "sync": 0.5195,
+    "peak_db": -2.09
+   },
+   {
+    "file": "door_open_3.ogg",
+    "seconds": 2.202,
+    "sync": 0.1294,
+    "peak_db": -1.4
+   },
+   {
+    "file": "door_open_4.ogg",
+    "seconds": 1.538,
+    "sync": 0.1306,
+    "peak_db": -1.09
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "door_creak": {
+  "earshot_sound": "door/creak",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "door_creak_1.ogg",
+    "seconds": 0.871,
+    "sync": 0.565,
+    "peak_db": -1.66
+   },
+   {
+    "file": "door_creak_2.ogg",
+    "seconds": 2.31,
+    "sync": 1.0925,
+    "peak_db": -1.31
+   },
+   {
+    "file": "door_creak_3.ogg",
+    "seconds": 3.0,
+    "sync": 1.6469,
+    "peak_db": -1.01
+   },
+   {
+    "file": "door_creak_4.ogg",
+    "seconds": 0.868,
+    "sync": 0.569,
+    "peak_db": -1.03
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "door_shut": {
+  "earshot_sound": "door/shut",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "door_shut_1.ogg",
+    "seconds": 1.812,
+    "sync": 0.9571,
+    "peak_db": -1.06
+   },
+   {
+    "file": "door_shut_2.ogg",
+    "seconds": 2.151,
+    "sync": 1.003,
+    "peak_db": -1.01
+   },
+   {
+    "file": "door_shut_3.ogg",
+    "seconds": 1.843,
+    "sync": 0.9594,
+    "peak_db": -1.48
+   },
+   {
+    "file": "door_shut_4.ogg",
+    "seconds": 2.071,
+    "sync": 1.0138,
+    "peak_db": -1.12
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "door_slam": {
+  "earshot_sound": "door/slam",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "door_slam_1.ogg",
+    "seconds": 0.622,
+    "sync": 0.0281,
+    "peak_db": -1.39
+   },
+   {
+    "file": "door_slam_2.ogg",
+    "seconds": 0.691,
+    "sync": 0.0752,
+    "peak_db": -1.35
+   },
+   {
+    "file": "door_slam_3.ogg",
+    "seconds": 0.73,
+    "sync": 0.0965,
+    "peak_db": -1.27
+   },
+   {
+    "file": "door_slam_4.ogg",
+    "seconds": 0.709,
+    "sync": 0.0692,
+    "peak_db": -1.47
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "knock": {
+  "earshot_sound": "door/knock",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "knock_1.ogg",
+    "seconds": 0.337,
+    "sync": 0.0181,
+    "peak_db": -1.55
+   },
+   {
+    "file": "knock_2.ogg",
+    "seconds": 0.312,
+    "sync": 0.0126,
+    "peak_db": -1.09
+   },
+   {
+    "file": "knock_3.ogg",
+    "seconds": 0.388,
+    "sync": 0.0241,
+    "peak_db": -1.03
+   },
+   {
+    "file": "knock_4.ogg",
+    "seconds": 0.323,
+    "sync": 0.0148,
+    "peak_db": -1.78
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "knock_hollow": {
+  "earshot_sound": "knock/hollow",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "knock_hollow_1.ogg",
+    "seconds": 0.298,
+    "sync": 0.0121,
+    "peak_db": -1.38
+   },
+   {
+    "file": "knock_hollow_2.ogg",
+    "seconds": 0.301,
+    "sync": 0.0085,
+    "peak_db": -1.34
+   },
+   {
+    "file": "knock_hollow_3.ogg",
+    "seconds": 0.316,
+    "sync": 0.0085,
+    "peak_db": -1.34
+   },
+   {
+    "file": "knock_hollow_4.ogg",
+    "seconds": 0.298,
+    "sync": 0.0085,
+    "peak_db": -1.34
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "floor_creak": {
+  "earshot_sound": "floor/creak",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "floor_creak_1.ogg",
+    "seconds": 0.97,
+    "sync": 0.2076,
+    "peak_db": -3.14
+   },
+   {
+    "file": "floor_creak_2.ogg",
+    "seconds": 0.928,
+    "sync": 0.4385,
+    "peak_db": -1.6
+   },
+   {
+    "file": "floor_creak_3.ogg",
+    "seconds": 1.336,
+    "sync": 0.7229,
+    "peak_db": -5.83
+   },
+   {
+    "file": "floor_creak_4.ogg",
+    "seconds": 0.989,
+    "sync": 0.2106,
+    "peak_db": -3.44
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "lock": {
+  "earshot_sound": "lock/key",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "lock_1.ogg",
+    "seconds": 0.85,
+    "sync": 0.3375,
+    "peak_db": -1.15
+   },
+   {
+    "file": "lock_2.ogg",
+    "seconds": 0.734,
+    "sync": 0.4607,
+    "peak_db": -1.35
+   },
+   {
+    "file": "lock_3.ogg",
+    "seconds": 0.853,
+    "sync": 0.338,
+    "peak_db": -1.21
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "glass_knock": {
+  "earshot_sound": "glass/knock",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "glass_knock_1.ogg",
+    "seconds": 1.301,
+    "sync": 0.6178,
+    "peak_db": -1.01
+   },
+   {
+    "file": "glass_knock_2.ogg",
+    "seconds": 1.471,
+    "sync": 0.4815,
+    "peak_db": -1.01
+   },
+   {
+    "file": "glass_knock_3.ogg",
+    "seconds": 1.296,
+    "sync": 0.6171,
+    "peak_db": -1.01
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "phone_vibrate": {
+  "earshot_sound": "phone/vibrate",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "phone_vibrate_1.ogg",
+    "seconds": 1.65,
+    "sync": 0.6729,
+    "peak_db": -7.3
+   },
+   {
+    "file": "phone_vibrate_2.ogg",
+    "seconds": 1.215,
+    "sync": 0.3838,
+    "peak_db": -6.1
+   },
+   {
+    "file": "phone_vibrate_3.ogg",
+    "seconds": 1.637,
+    "sync": 0.8379,
+    "peak_db": -6.74
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "phone_ring": {
+  "earshot_sound": "phone/ring",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "phone_ring_1.ogg",
+    "seconds": 1.612,
+    "sync": 0.3776,
+    "peak_db": -7.68
+   },
+   {
+    "file": "phone_ring_2.ogg",
+    "seconds": 1.608,
+    "sync": 0.2835,
+    "peak_db": -7.3
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "clock": {
+  "earshot_sound": "clock/mechanical",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "clock_1.ogg",
+    "seconds": 0.463,
+    "sync": 0.0676,
+    "peak_db": -1.14
+   },
+   {
+    "file": "clock_2.ogg",
+    "seconds": 0.456,
+    "sync": 0.0687,
+    "peak_db": -1.09
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "chain": {
+  "earshot_sound": "chain/rattle",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "chain_1.ogg",
+    "seconds": 1.778,
+    "sync": 0.2824,
+    "peak_db": -5.25
+   },
+   {
+    "file": "chain_2.ogg",
+    "seconds": 1.45,
+    "sync": 0.3085,
+    "peak_db": -1.95
+   },
+   {
+    "file": "chain_3.ogg",
+    "seconds": 1.602,
+    "sync": 0.2559,
+    "peak_db": -5.23
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "bulb_burst": {
+  "earshot_sound": "bulb/burst",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "bulb_burst_1.ogg",
+    "seconds": 0.638,
+    "sync": 0.0245,
+    "peak_db": -1.32
+   },
+   {
+    "file": "bulb_burst_2.ogg",
+    "seconds": 0.578,
+    "sync": 0.0191,
+    "peak_db": -1.44
+   },
+   {
+    "file": "bulb_burst_3.ogg",
+    "seconds": 0.633,
+    "sync": 0.0435,
+    "peak_db": -1.38
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "bed_creak": {
+  "earshot_sound": "bed/creak",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "bed_creak_1.ogg",
+    "seconds": 4.017,
+    "sync": 3.5972,
+    "peak_db": -1.51
+   },
+   {
+    "file": "bed_creak_2.ogg",
+    "seconds": 4.083,
+    "sync": 3.6646,
+    "peak_db": -1.02
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "window": {
+  "earshot_sound": "window/open",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "window_1.ogg",
+    "seconds": 3.502,
+    "sync": 1.8279,
+    "peak_db": -1.06
+   },
+   {
+    "file": "window_2.ogg",
+    "seconds": 4.087,
+    "sync": 2.565,
+    "peak_db": -1.01
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "drawer": {
+  "earshot_sound": "drawer/slide",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "drawer_1.ogg",
+    "seconds": 0.817,
+    "sync": 0.5845,
+    "peak_db": -1.01
+   },
+   {
+    "file": "drawer_2.ogg",
+    "seconds": 0.83,
+    "sync": 0.5813,
+    "peak_db": -2.89
+   },
+   {
+    "file": "drawer_3.ogg",
+    "seconds": 0.842,
+    "sync": 0.5843,
+    "peak_db": -2.86
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "gasp": {
+  "earshot_sound": "gasp/breath",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "gasp_1.ogg",
+    "seconds": 0.846,
+    "sync": 0.2336,
+    "peak_db": -3.06
+   },
+   {
+    "file": "gasp_2.ogg",
+    "seconds": 1.057,
+    "sync": 0.1852,
+    "peak_db": -3.4
+   },
+   {
+    "file": "gasp_3.ogg",
+    "seconds": 0.694,
+    "sync": 0.2097,
+    "peak_db": -4.08
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "heartbeat": {
+  "earshot_sound": "heart/beat",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "heartbeat_1.ogg",
+    "seconds": 3.427,
+    "sync": 0.0306,
+    "peak_db": -1.01
+   },
+   {
+    "file": "heartbeat_2.ogg",
+    "seconds": 3.533,
+    "sync": 0.0309,
+    "peak_db": -1.01
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "switch": {
+  "earshot_sound": "switch/heater",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "switch_1.ogg",
+    "seconds": 0.569,
+    "sync": 0.0278,
+    "peak_db": -1.06
+   },
+   {
+    "file": "switch_2.ogg",
+    "seconds": 0.565,
+    "sync": 0.029,
+    "peak_db": -1.2
+   },
+   {
+    "file": "switch_3.ogg",
+    "seconds": 0.566,
+    "sync": 0.0273,
+    "peak_db": -1.08
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "owl": {
+  "earshot_sound": "owl/hoot",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "owl_1.ogg",
+    "seconds": 1.109,
+    "sync": 0.5234,
+    "peak_db": -5.67
+   },
+   {
+    "file": "owl_2.ogg",
+    "seconds": 1.106,
+    "sync": 0.5434,
+    "peak_db": -5.56
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "boom": {
+  "earshot_sound": "boom/heavy",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "boom_1.ogg",
+    "seconds": 2.945,
+    "sync": 0.1819,
+    "peak_db": -3.91
+   },
+   {
+    "file": "boom_2.ogg",
+    "seconds": 2.054,
+    "sync": 0.0028,
+    "peak_db": -1.01
+   },
+   {
+    "file": "boom_3.ogg",
+    "seconds": 2.041,
+    "sync": 0.064,
+    "peak_db": -4.57
+   },
+   {
+    "file": "boom_4.ogg",
+    "seconds": 2.917,
+    "sync": 0.189,
+    "peak_db": -3.7
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "timpani": {
+  "earshot_sound": "timpani/hit",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "timpani_1.ogg",
+    "seconds": 2.325,
+    "sync": 0.0164,
+    "peak_db": -1.01
+   },
+   {
+    "file": "timpani_2.ogg",
+    "seconds": 2.543,
+    "sync": 0.0126,
+    "peak_db": -1.01
+   },
+   {
+    "file": "timpani_3.ogg",
+    "seconds": 4.004,
+    "sync": 0.0272,
+    "peak_db": -1.01
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "bass_drum": {
+  "earshot_sound": "bass_drum/orchestral",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "bass_drum_1.ogg",
+    "seconds": 4.591,
+    "sync": 0.0067,
+    "peak_db": -1.01
+   },
+   {
+    "file": "bass_drum_2.ogg",
+    "seconds": 4.558,
+    "sync": 0.0049,
+    "peak_db": -1.83
+   },
+   {
+    "file": "bass_drum_3.ogg",
+    "seconds": 4.571,
+    "sync": 0.0243,
+    "peak_db": -1.2
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "swell": {
+  "earshot_sound": "swell/gong",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "swell_1.ogg",
+    "seconds": 6.079,
+    "sync": 0.1857,
+    "peak_db": -2.78
+   },
+   {
+    "file": "swell_2.ogg",
+    "seconds": 6.071,
+    "sync": 3.2207,
+    "peak_db": -5.89
+   },
+   {
+    "file": "swell_3.ogg",
+    "seconds": 6.025,
+    "sync": 0.1759,
+    "peak_db": -2.2
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "rise_air": {
+  "earshot_sound": "rise/air",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "rise_air_1.ogg",
+    "seconds": 2.483,
+    "sync": 2.455,
+    "peak_db": -2.27
+   },
+   {
+    "file": "rise_air_2.ogg",
+    "seconds": 2.474,
+    "sync": 2.3497,
+    "peak_db": -5.57
+   },
+   {
+    "file": "rise_air_3.ogg",
+    "seconds": 2.488,
+    "sync": 2.3933,
+    "peak_db": -3.61
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "rise_reverse": {
+  "earshot_sound": "rise/reverse",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "rise_reverse_1.ogg",
+    "seconds": 1.491,
+    "sync": 1.4729,
+    "peak_db": -1.53
+   },
+   {
+    "file": "rise_reverse_2.ogg",
+    "seconds": 1.425,
+    "sync": 1.3711,
+    "peak_db": -3.8
+   },
+   {
+    "file": "rise_reverse_3.ogg",
+    "seconds": 1.49,
+    "sync": 1.4634,
+    "peak_db": -1.94
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "whoosh_low": {
+  "earshot_sound": "whoosh/low",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "whoosh_low_1.ogg",
+    "seconds": 0.971,
+    "sync": 0.2497,
+    "peak_db": -1.23
+   },
+   {
+    "file": "whoosh_low_2.ogg",
+    "seconds": 2.305,
+    "sync": 0.2719,
+    "peak_db": -3.68
+   },
+   {
+    "file": "whoosh_low_3.ogg",
+    "seconds": 3.076,
+    "sync": 0.72,
+    "peak_db": -2.37
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "whoosh_heavy": {
+  "earshot_sound": "whoosh/heavy",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "whoosh_heavy_1.ogg",
+    "seconds": 0.839,
+    "sync": 0.4464,
+    "peak_db": -1.48
+   },
+   {
+    "file": "whoosh_heavy_2.ogg",
+    "seconds": 0.83,
+    "sync": 0.4497,
+    "peak_db": -1.22
+   },
+   {
+    "file": "whoosh_heavy_3.ogg",
+    "seconds": 0.829,
+    "sync": 0.4752,
+    "peak_db": -1.56
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "thunder": {
+  "earshot_sound": "thunder/crack",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "thunder_1.ogg",
+    "seconds": 7.018,
+    "sync": 0.4842,
+    "peak_db": -4.93
+   },
+   {
+    "file": "thunder_2.ogg",
+    "seconds": 6.979,
+    "sync": 0.4444,
+    "peak_db": -2.84
+   },
+   {
+    "file": "thunder_3.ogg",
+    "seconds": 7.088,
+    "sync": 0.4921,
+    "peak_db": -3.82
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "thump": {
+  "earshot_sound": "thump/soft",
+  "seed": 7,
+  "takes": [
+   {
+    "file": "thump_1.ogg",
+    "seconds": 0.086,
+    "sync": 0.0212,
+    "peak_db": -1.01
+   },
+   {
+    "file": "thump_2.ogg",
+    "seconds": 0.086,
+    "sync": 0.0232,
+    "peak_db": -1.01
+   },
+   {
+    "file": "thump_3.ogg",
+    "seconds": 0.086,
+    "sync": 0.0242,
+    "peak_db": -1.01
+   }
+  ],
+  "bed": false,
+  "source": "earshot 1.0.0",
+  "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ }
+}
