@@ -12,6 +12,13 @@ PART1_FOLLOW = [
     "Follow, because Part 2 lands tomorrow.",
 ]
 PART1_VOTE = ["Comment {A} or {B}.", "{A} or {B}? Tell me below.", "What would you do: {A} or {B}?"]
+# FORMAT_GUIDE caption pattern: setup sentence, choice question, share line, hashtags. A story's own "share" line wins.
+SHARE = [
+    "Send this to the friend who would open it.",
+    "Send this to the one friend who never listens to the rules.",
+    "Tag the friend you'd want next to you for this.",
+    "Send this to whoever you'd call first.",
+]
 PART2_FOLLOW = [
     "Part 1 is on my page. Follow for tomorrow's new story.",
     "Missed Part 1? It's on my page. New story tomorrow.",
@@ -57,6 +64,7 @@ def post_text(story, key, platform, story_id):
         if not (a.lower() in story["caption"].lower() and b.lower() in story["caption"].lower()):  # don't ask the vote twice
             lines.append(_pick(PART1_VOTE, story["slug"], platform).format(A=a.lower(), B=b.lower()))
         lines.append(_pick(PART1_FOLLOW, story["slug"], platform, "f"))
+        lines.append(story.get("share") or _pick(SHARE, story["slug"], platform, "s"))
     else:
         hook = story.get("captions_part2", {}).get(key) or title.replace(" (Part 2)", ".")
         lines = [hook, _pick(PART2_FOLLOW, story["slug"], platform)]

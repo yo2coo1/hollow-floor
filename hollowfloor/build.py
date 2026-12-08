@@ -87,6 +87,11 @@ def build(scene_path, script, out_mp4, scale=1.0, attempt=0):
         splan = sound.plan(scene, markers, fps, salt=attempt)  # a retry gets other takes and bed offsets
         splan["uncut_hits"] = snap_cuts(scene["shots"], splan["hits"], scene["duration"])
     scene["captions"] = words
+    if scene.get("hud"):  # the counter steps on every scare; Part 2 carries on from where Part 1 stopped
+        h = scene.pop("hud"); step = h.get("step", -1)
+        n = h["from"] + (step * h.get("p1_scares", len(scares)) if h["part"] == 2 else 0)
+        scene["hudSteps"] = [{"t": 0, "text": f'{h["label"]} {n}'}] + [
+            {"t": round(t + 0.08, 3), "text": f'{h["label"]} {n + step * (i + 1)}'} for i, t in enumerate(scares)]
     r_cfg = CONFIG.get("render", {})
     scene.setdefault("quality", {"aa": True, "shadows": r_cfg.get("shadows", "basic"), "scale": r_cfg.get("scale", 0.75)})
     scene.setdefault("fps", r_cfg.get("fps", 24))

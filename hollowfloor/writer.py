@@ -39,6 +39,12 @@ Hard rules:
 - Mark how lines are delivered so the acting follows the story: [calm], [tense], [scared], [panic] or [whisper] before a
   line sets the mood until the next mark (inside a voice tag it applies to that line only: {grandma: [whisper] Stay.}).
   Build it up: calm or tense openings, scared as it gets close, panic right after a [scare], whisper when hiding.
+- Format (proven short-video shape): the first sentence is the hook, shown on screen as the title in the first second, so
+  it states the stakes in under 10 words. By about 10 seconds, state one rule or limit the character must keep (a rule,
+  a count, a deadline). Then three beats, each stronger than the last. One idea per sentence, mostly 3-10 words, each
+  something the camera can show. Part 1 stops mid-tension on a bargain or a decision (a voice offers a deal, something
+  is about to reach the door) right before the choice. Each Part 2 opens with the one-line recap, pays off, adds one
+  twist, and ends on a new open question before "Follow for the next story."
 - Write the cliffhanger first, then the hook, then the middle."""
 RULES = RULES_TEXT.replace("ROLES_LIST", ", ".join(sorted(CONFIG["voice"].get("roles", {})))).replace(
     "WORDS_RANGE", f'{CONFIG["video"]["words_min"]}-{CONFIG["video"]["words_max"]}')
@@ -145,7 +151,10 @@ def _write_prompt(idea, problems=None):
 
 Write the full story for this idea as ONE JSON object with exactly the same structure as the example below
 (slug, story_type, premise, idea, outline, choices, titles A/B, thumbs A/B, caption, captions_part2, hashtags,
-thumbnail_text, scripts, set, parts) PLUS the "style" object. Idea: {json.dumps(idea)}
+thumbnail_text, scripts, set, parts) PLUS the "style" object, PLUS
+"hud": {{"label": a 1-word on-screen counter that fits the story (FLOOR, HOUR, ROOM, KNOCKS, DAY...), "from": its start
+number, "step": +1 or -1 per scare, toward danger}}, "keywords": 2-4 single stakes words from the scripts to colour in the
+captions, and "share": one line like "Send this to the friend who always opens the door." Idea: {json.dumps(idea)}
 The most recent stories (don't reuse a look from the last 2, the same camera + pacing as the last one, or a similar
 setting or protagonist): {json.dumps(recent)}
 

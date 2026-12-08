@@ -5,6 +5,7 @@ titles/caption/hashtags, and one scene plan per part. The writer can be a person
 every story passes the same gates before anything is rendered."""
 import difflib
 import json
+import zlib
 import re
 
 from . import db
@@ -163,6 +164,11 @@ def scene_for(story, key):
         fog["color"] = look["fog_color"]; fog.setdefault("density", look["fog_density"])
     if style:
         s["style"] = {k: style.get(k) for k in ("camera", "pacing", "look", "setting")}
+    # FORMAT_GUIDE: series pill, a stakes counter that moves with the scares, and key words coloured in the captions
+    s["pill"] = f"HOLLOW FLOOR · PART {1 if key == 'part1' else 2}"
+    s["hud"] = dict(story.get("hud") or {"label": "FLOOR", "from": 9 + zlib.crc32(story["slug"].encode()) % 5, "step": -1})
+    s["hud"].update(part=1 if key == "part1" else 2, p1_scares=story["scripts"]["part1"].count("[scare]"))
+    s["keywords"] = [story["choices"][k]["label"].lower() for k in ("A", "B")] + [w.lower() for w in story.get("keywords", [])]
     return s
 
 

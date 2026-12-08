@@ -495,6 +495,24 @@ export function drawOverlay(ctx, spec, t, W, H, mode) {
     ctx.globalAlpha = 1;
   }
 
+  // FORMAT_GUIDE: series pill top-left and the stakes counter top-right, on screen the whole video (CCTV shots have their own labels)
+  const cctvOn = (spec.events || []).some(e => e.type === 'cctv' && t >= e.t && t < e.until);
+  if (!cctvOn) {
+    ctx.save(); ctx.textAlign = 'left'; ctx.font = font(40);
+    if (spec.pill) {
+      const pw = ctx.measureText(spec.pill).width + 44 * u, py = H * 0.145;
+      ctx.fillStyle = 'rgba(200,30,30,0.92)'; ctx.beginPath(); ctx.roundRect(W * 0.07, py - 30 * u, pw, 60 * u, 30 * u); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(spec.pill, W * 0.07 + 22 * u, py + 2 * u);
+    }
+    const hs = (spec.hudSteps || []).filter(h => h.t <= t).pop();
+    if (hs) {
+      const since = t - hs.t, pop = hs.t > 0 && since < 0.35 ? 1 + 0.25 * (1 - since / 0.35) : 1;  // it jumps when the number changes
+      ctx.font = font(56 * pop); ctx.textAlign = 'right';
+      stroke(hs.text, W * 0.93, H * 0.145, hs.t > 0 && since < 0.6 ? '#ff2a2a' : '#ffd23a');
+    }
+    ctx.restore();
+  }
+
   // captions are drawn LAST so no layer (peephole, cards, flashes, shadows) can ever cover them
   // captions: [{w, t0, t1, who?}] grouped into chunks of up to 3 words, breaking at sentence ends, pauses and speaker changes;
   // current word highlighted. No narrator: words without "who" are the main character's thoughts (italic), spoken words get a name tag.
@@ -529,7 +547,8 @@ export function drawOverlay(ctx, spec, t, W, H, mode) {
       ctx.textAlign = 'left';
       for (const w of chunk) {
         const txt = w.w.toUpperCase(), active = t >= w.t0 && t < w.t1;
-        stroke(txt, x, H * 0.62, active ? '#ffd23a' : '#ffffff');
+        const key = (spec.keywords || []).includes(w.w.toLowerCase().replace(/[^\w']/g, ''));
+        stroke(txt, x, H * 0.62, active ? '#ffd23a' : key ? '#ff8a1e' : '#ffffff');  // spoken word yellow, stakes words orange
         x += ctx.measureText(txt + ' ').width;
       }
       ctx.textAlign = 'center';
