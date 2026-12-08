@@ -15,6 +15,7 @@ timezone = "America/New_York"  # TODO confirm with owner
 review_period_days = 0     # owner 2026-12-01: no approvals; every video that passes the quality gates posts by itself (was 14)
 review_reminder_hours = 12
 hold_new_part1 = false         # true = no new Part 1s (votes/Part 2s/posting keep running)
+fyi_until = ""                 # owner brief 2026-12-07: each new video is also sent to #reviews to watch (no hold) until this date (YYYY-MM-DD); "" = off
 
 [video]
 width = 1080

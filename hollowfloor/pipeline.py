@@ -198,12 +198,30 @@ def queue_posts(con, sid, s, key, vid, when):
     con.commit()
 
 
+def send_fyi(v, key, s, sid, when, now):
+    """Owner's brief 2026-12-07: every new video also goes to #reviews to watch (no approval needed) until
+    [schedule] fyi_until. Never blocks posting."""
+    until = S.get("fyi_until") or ""
+    if not until or now.astimezone(TZ).date().isoformat() > until:
+        return
+    try:
+        out = storage.ensure(v["file_path"], v["artifact"])
+        small = discord.preview(out, out.with_suffix(".preview.mp4"))
+        yt = metadata.post_text(s, key, "youtube", sid)
+        discord.send("reviews", f"🎬 For you to watch (posts by itself {when.astimezone(TZ).strftime('%a %d %b, %H:%M')}): **{yt['title']}**"
+                     f"\nQuality gate: passed. Copies like this stop after {until}.", [small])
+    except Exception as e:  # noqa: BLE001
+        log.warning("fyi copy not sent: %s", e)
+
+
 def send_for_review(con, vid, sid, s, key, when, now):
     v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
     if v["status"] != "rendered":
         return
     if not in_review_period(con, now) or v["part"] == 2:  # owner reviews Part 1s only (2026-11-16)
-        con.execute("UPDATE videos SET status='approved' WHERE id=?", (vid,)); con.commit(); return
+        con.execute("UPDATE videos SET status='approved' WHERE id=?", (vid,)); con.commit()
+        send_fyi(v, key, s, sid, when, now)
+        return
     yt, tt = metadata.post_text(s, key, "youtube", sid), metadata.post_text(s, key, "tiktok", sid)
     lines = f"**YouTube / Instagram (A/B {yt['variant']}):** {yt['title']}\n**TikTok ({tt['variant']}):** {tt['title']}"
     out = storage.ensure(v["file_path"], v["artifact"])
