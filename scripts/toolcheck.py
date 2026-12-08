@@ -1,5 +1,5 @@
 """Tests every tool the pipeline uses on this machine and prints a pass/fail table (Markdown).
-  python scripts/toolcheck.py [--render]    --render also renders a 3 s clip and runs the quality gate on it"""
+  python scripts/toolcheck.py [--render]    --render also renders the test clip and runs the quality gate on it"""
 import json
 import os
 import shutil
@@ -17,7 +17,7 @@ def check(name, fn):
     t = time.time()
     try:
         note = fn() or ""
-        rows.append((name, "PASS", note))
+        rows.append((name, "WAIT" if note.startswith("WAIT") else "PASS", note))
     except Exception as e:  # noqa: BLE001 - every failure becomes a table row
         rows.append((name, "FAIL", f"{type(e).__name__}: {str(e)[:160]}"))
     rows[-1] = (*rows[-1], f"{time.time() - t:.1f}s")
@@ -35,8 +35,12 @@ def secret_set(*names):
 
 
 def net(url):
+    import urllib.error
     import urllib.request
-    urllib.request.urlopen(urllib.request.Request(url, method="HEAD", headers={"User-Agent": "hf-toolcheck"}), timeout=15)
+    try:
+        urllib.request.urlopen(urllib.request.Request(url, method="HEAD", headers={"User-Agent": "hf-toolcheck"}), timeout=15)
+    except urllib.error.HTTPError as e:  # the host answered: reachable (an API root may say 404/405)
+        return f"reachable (HTTP {e.code})"
     return "reachable"
 
 
@@ -60,17 +64,19 @@ check("net: Hugging Face (voice model)", lambda: net("https://huggingface.co"))
 check("secrets: Discord", lambda: secret_set("DISCORD_BOT_TOKEN", "DISCORD_ALERTS_CHANNEL_ID"))
 check("secrets: YouTube", lambda: secret_set("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"))
 check("secrets: writer (Gemini)", lambda: secret_set("LLM_API_KEY"))
-check("secrets: TikTok", lambda: secret_set("TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"))
-check("Agent Reach (Instagram research)", lambda: (_ for _ in ()).throw(RuntimeError("laptop only by design: needs the owner's browser login")))
+check("secrets: TikTok", lambda: "set" if os.environ.get("TIKTOK_CLIENT_KEY") else "WAIT: not set; TikTok posting stays on the laptop until TikTok approves the app")
+check("Agent Reach (Instagram research)", lambda: "WAIT: laptop only by design (needs the owner's browser login)")
 
 if "--render" in sys.argv:
     def render():
         from hollowfloor import build, qc  # noqa: E402
         out = ROOT / "out/toolcheck.mp4"
-        build.build(ROOT / "scenes/test_hallway_voiced.json", "[tense] Never open the last door. [pause] [scare] It opened!", str(out))
+        build.build(ROOT / "scenes/test_hallway_voiced.json", "[tense] My boss gave me one rule for the night shift. Never open the last door. "
+                    "[pause] [scared] Tonight, I heard knocking. From the other side. [pause] Then the lights started blinking... "
+                    "[scare] [panic] And it opened!", str(out))
         r = qc.check(out, out.with_suffix(""))
         return "gate: pass" if r["ok"] else "gate flags (expected on a short clip): " + "; ".join(r["problems"])[:150]
-    check("render + voice + sound + gate (3 s clip)", render)
+    check("render + voice + sound + gate (test clip)", render)
 
 print("| Tool | Result | Note | Time |\n|---|---|---|---|")
 for r in rows:
