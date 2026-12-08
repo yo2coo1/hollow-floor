@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [main]
-    paths: [scripts/setup.sh, scripts/toolcheck.py, .github/workflows/setup-check.yml, requirements-*.txt]
+    paths: [scripts/setup.sh, scripts/toolcheck.py, .github/workflows/setup-check.yml, "requirements-*.txt", "hollowfloor/**", "render/**", config.toml]
 permissions: {contents: read}
 jobs:
   check:
