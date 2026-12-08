@@ -46,6 +46,9 @@ window.HF = {
     const fill = new THREE.PointLight('#cfd6ff', spec.camFill ?? 3.0, 7, 1.5);
     fill.position.set(0, 0.5, 1.2);  // up and behind the lens so walls next to the camera don't blow out
     cam.add(fill);
+    // cool rim light from behind the subject, pointing back at the lens: edges and heads separate from dark walls (depth)
+    const rim = new THREE.DirectionalLight(spec.rimColor ?? '#9fb4ff', spec.rim ?? 1.0);
+    rim.position.set(0.6, 2.2, -6); rim.target.position.set(0, 0, 0); cam.add(rim, rim.target);
     built.scene.add(cam);
     fx = null;
     if (q.fx !== 'off') {  // "cinema" film look as one extra pass over the normal render (cheap on CPU); "off" = the plain look

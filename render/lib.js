@@ -313,6 +313,35 @@ function lightFactor(events, t, name) {
   return f;
 }
 
+// ---------- depth helpers: room bounds, light shafts, contact shadows ----------
+function roomBoxes(spec) {
+  return (spec.rooms || [spec.room || {}]).map(r => {
+    const w = r.w ?? 6, d = r.d ?? 8, x = r.pos?.[0] || 0, z = r.pos?.[1] || 0;
+    return new THREE.Box3(new THREE.Vector3(x - w / 2, 0.2, z - d / 2), new THREE.Vector3(x + w / 2, (r.h ?? 3) - 0.2, z + d / 2));
+  });
+}
+const roomOf = (boxes, p) => boxes.find(b => b.clone().expandByScalar(0.4).containsPoint(p));
+let fadeTex = null;
+const fade = () => fadeTex || (fadeTex = (() => {  // bright at the source, gone at the far end
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#000');  // canvas top = the cone's apex (v = 1)
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 64); return new THREE.CanvasTexture(c);
+})());
+// a soft additive cone of light (fog thickens it with distance): from = source, dir = where it points
+function shaft(color, from, dir, len, r0, r1) {
+  const geo = new THREE.CylinderGeometry(r0, r1, len, 20, 1, true); geo.translate(0, -len / 2, 0);  // apex at the origin, opening down -y
+  const m = new THREE.MeshBasicMaterial({ color, alphaMap: fade(), transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.position.copy(from); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.clone().normalize());
+  mesh.castShadow = mesh.receiveShadow = false; return mesh;
+}
+// soft dark spot on the floor under things so they sit on it instead of floating
+function blob(pos, size, opacity) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ color: '#000', map: dot(), transparent: true, opacity, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(pos.x, 0.012, pos.z); m.renderOrder = 1; return m;
+}
+
 // ---------- scene assembly ----------
 export function buildScene(spec) {
   const scene = new THREE.Scene();
@@ -320,9 +349,18 @@ export function buildScene(spec) {
   scene.background = fogColor.clone();
   scene.fog = new THREE.FogExp2(fogColor.clone(), spec.fog?.density ?? 0.08);
   const rig = lightRig(scene, spec.lights || {});
+  const boxes = roomBoxes(spec), rb = boxes.reduce((a, b) => a.union(b), new THREE.Box3());
+  const me = (spec.characters || [])[0], mp = me?.path?.[0] ? new THREE.Vector3(me.path[0][1], 1, me.path[0][2]) : null;
+  const main = (mp && roomOf(boxes, mp)) || boxes[0];  // the room the main character starts in
+  const rc = main.getCenter(new THREE.Vector3()), rs = main.getSize(new THREE.Vector3());
+  const half = Math.max(rs.x, rs.z) / 2 + 1.5;  // shadow camera hugs that room (was a fixed 16 m square)
+  rig.moon.position.set(rc.x + 3, 8, rc.z + 5); rig.moon.target.position.set(rc.x, 0, rc.z); scene.add(rig.moon.target);
+  Object.assign(rig.moon.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 0.5, far: 25 });
+  rig.moon.shadow.camera.updateProjectionMatrix();
+  rig.moon.shadow.normalBias = 0.02; rig.moon.shadow.bias = -0.0004; rig.moon.shadow.radius = 3;  // radius only counts with PCF
   for (const r of spec.rooms || [spec.room || {}]) { const g = room(r); g.position.set(r.pos?.[0] || 0, 0, r.pos?.[1] || 0); scene.add(g); }
 
-  const items = [];
+  const items = [], windowBeams = [];
   const bulbs = [];
   for (const p of spec.props || []) {
     const made = props[p.type](p);
@@ -338,17 +376,34 @@ export function buildScene(spec) {
       // soft glow around the bulb (a bloom look without a costly bloom pass); follows the light's brightness and colour
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot(), color: made.light.color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.35 }));
       halo.position.copy(L.position); halo.scale.setScalar(0.9); scene.add(halo);
-      bulbs.push({ L, halo, glass: made.glass, name: p.name, base: L.intensity, color: new THREE.Color(made.light.color) });
+      const beam = p.type === 'bulb' && L.position.y > 1.8 ? shaft(made.light.color, L.position, new THREE.Vector3(0, -1, 0), L.position.y, 0.06, 1.3) : null;
+      if (beam) scene.add(beam);
+      bulbs.push({ L, halo, beam, glass: made.glass, name: p.name, base: L.intensity, color: new THREE.Color(made.light.color) });
     }
     items.push({ made, spec: p });
+    const pb = new THREE.Box3().setFromObject(made.group), home = roomOf(boxes, pb.getCenter(new THREE.Vector3())), inside = !!home;
+    if (p.type === 'window' && inside) {
+      const from = pb.getCenter(new THREE.Vector3()), hc = home.getCenter(new THREE.Vector3());
+      const dir = new THREE.Vector3(hc.x - from.x, 0, hc.z - from.z).normalize();
+      dir.y = -0.55; dir.normalize();
+      const beam = shaft(p.glow || '#4a6fa5', from, dir, 4.5, 0.45, 1.4);
+      beam.userData.base = spec.shafts ?? 0.12; scene.add(beam); windowBeams.push(beam);
+      if (dir.y < -0.1) {  // where the shaft lands: a soft pool of window light on the floor
+        const hit = from.clone().addScaledVector(dir, -(from.y - 0.02) / dir.y);
+        const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.6), new THREE.MeshBasicMaterial({ color: p.glow || '#4a6fa5', map: dot(), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }));
+        pool.rotation.x = -Math.PI / 2; pool.rotation.z = Math.atan2(dir.x, dir.z); pool.position.set(hit.x, 0.015, hit.z);
+        pool.userData.base = 0.25 * (spec.shafts ?? 0.12) / 0.12; scene.add(pool); windowBeams.push(pool);
+      }
+    }
+    if (inside && pb.min.y < 0.1 && !p.path && !['window', 'glow', 'note', 'coin', 'plank'].includes(p.type)) {
+      const sz = pb.getSize(new THREE.Vector3());
+      scene.add(blob(pb.getCenter(new THREE.Vector3()), Math.max(sz.x, sz.z) * 1.35, 0.5));
+    }
   }
-  const chars = (spec.characters || []).map(cs => { const c = character(cs); scene.add(c.group); return { c, spec: cs }; });
+  const chars = (spec.characters || []).map(cs => { const c = character(cs); scene.add(c.group); const b = blob(new THREE.Vector3(), 0.95, 0.6); scene.add(b); return { c, spec: cs, b }; });
   // dust drifting in the air: catches the light and gives depth (spec.dust: 0 = none, default 1)
   const nd = Math.round(260 * (spec.dust ?? 1)), dust = new THREE.BufferGeometry(), seeds = new Float32Array(nd * 3), dpos = new Float32Array(nd * 3);
-  const box3 = new THREE.Box3(); for (const r of spec.rooms || [spec.room || {}]) {
-    const w = r.w ?? 6, d = r.d ?? 8, x = r.pos?.[0] || 0, z = r.pos?.[1] || 0;
-    box3.union(new THREE.Box3(new THREE.Vector3(x - w / 2, 0.2, z - d / 2), new THREE.Vector3(x + w / 2, (r.h ?? 3) - 0.2, z + d / 2)));
-  }
+  const box3 = rb.clone();
   for (let i = 0; i < nd * 3; i++) seeds[i] = hash(i * 1.37 + 0.5);
   dust.setAttribute('position', new THREE.BufferAttribute(dpos, 3));
   if (nd) scene.add(new THREE.Points(dust, new THREE.PointsMaterial({ color: '#cfc7b8', size: 0.014, transparent: true, opacity: 0.4, depthWrite: false, map: dot(), alphaTest: 0.01 })));
@@ -366,6 +421,7 @@ export function buildScene(spec) {
       b.L.intensity = b.base * f * (1 + r * 0.5);
       b.L.color.copy(b.color).lerp(red, r);
       b.halo.material.color.copy(b.L.color); b.halo.material.opacity = 0.35 * Math.min(1, f);
+      if (b.beam) { b.beam.material.color.copy(b.L.color); b.beam.material.opacity = (spec.shafts ?? 0.12) * 0.8 * Math.min(1, f); }
       tmp.copy(b.color).lerp(red, r);
       if (b.glass) { b.glass.material.color.copy(tmp); b.glass.material.emissive.copy(tmp); b.glass.material.emissiveIntensity = 2 * f; }
     }
@@ -379,7 +435,8 @@ export function buildScene(spec) {
       const v = step(s.visible, t);
       if (v !== null) made.group.visible = !!v;
     }
-    for (const { c, spec: s } of chars) animateCharacter(c, s, t);
+    for (const { c, spec: s, b } of chars) { animateCharacter(c, s, t); b.position.set(c.group.position.x, 0.012, c.group.position.z); b.visible = c.group.visible; }
+    for (const w of windowBeams) w.material.opacity = w.userData.base * lf * (1 - r);
     for (let i = 0; i < nd; i++) {  // slow drift, wrapping inside the rooms; pure function of t
       const k = i * 3, f = (v, sp) => ((v + t * sp) % 1 + 1) % 1;
       dpos[k] = box3.min.x + sz.x * f(seeds[k], 0.004 + seeds[k + 1] * 0.006) + Math.sin(t * 0.5 + i) * 0.05;

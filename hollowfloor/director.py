@@ -40,6 +40,11 @@ def locate(scene, name, t):
     raise KeyError(f"shot target '{name}' is not a prop name or character id")
 
 
+def _creep(frm, look, k):
+    """FORMAT_GUIDE "calm camera, slow pushes": the end point k of the way toward what the shot looks at (still shots used to hold dead)."""
+    return [round(a + (b - a) * k, 3) for a, b in zip(frm, look)]
+
+
 def camera(shot, scene, t_end):
     tpl = shot.get("tpl")
     if not tpl:
@@ -74,14 +79,16 @@ def camera(shot, scene, t_end):
         out.update(**{"from": [x - fx * 1.4 + rx * 0.6 * side, y + 0.2, z - fz * 1.4 + rz * 0.6 * side],
                       "to": [x - fx * 1.15 + rx * 0.55 * side, y + 0.18, z - fz * 1.15 + rz * 0.55 * side], "look": [lx, ly, lz]})
     elif tpl == "low":
-        out.update(**{"from": [x + fx * 1.3 * d + rx * 0.5 * side, 0.6, z + fz * 1.3 * d + rz * 0.5 * side], "look": [x, y + 0.2, z]})
+        f0 = [x + fx * 1.3 * d + rx * 0.5 * side, 0.6, z + fz * 1.3 * d + rz * 0.5 * side]
+        out.update(**{"from": f0, "to": _creep(f0, [x, y + 0.2, z], 0.12), "look": [x, y + 0.2, z]})
     elif tpl == "insert":  # close, looking down at a small prop
         out.update(**{"from": [x + 0.1, y + 0.7, z + 0.55], "to": [x + 0.05, y + 0.5, z + 0.4], "look": [x, y, z]})
     elif tpl == "peephole":  # from just beyond a door, looking out through it
         out.update(**{"from": [x - fx * 0.25, 1.6, z - fz * 0.25], "look": [x - fx * 3, 1.55, z - fz * 3]})
     elif tpl == "pov":  # first-person: from target's eyes toward shot["at"]
         lx, ly, lz, _ = locate(scene, shot["at"], tm)
-        out.update(**{"from": [x + fx * 0.3, y, z + fz * 0.3], "look": [lx, ly, lz]})
+        f0 = [x + fx * 0.3, y, z + fz * 0.3]
+        out.update(**{"from": f0, "to": _creep(f0, [lx, ly, lz], 0.06), "look": [lx, ly, lz]})
     else:
         raise KeyError(f"unknown shot template '{tpl}'")
     for k in ("shake", "lookTo"):
