@@ -81,7 +81,7 @@ export async function render(scenePath, outPath, { scale = 1, audio = null, stil
     const per = Math.ceil(frames / workers);
     const tmp = mkdtempSync(path.join(os.tmpdir(), 'hfseg-'));
     const segs = [];
-    let doneFrames = 0;
+    let doneFrames = 0, blurred = 0;
     await Promise.all(Array.from({ length: workers }, async (_, w) => {
       const from = w * per, to = Math.min(frames, from + per);
       if (from >= to) return;
@@ -97,6 +97,7 @@ export async function render(scenePath, outPath, { scale = 1, audio = null, stil
       }
       ff.p.stdin.end();
       await ff.done;
+      blurred += await page.evaluate(() => window.HF.blurred || 0);
       await page.close();
     }));
     const list = path.join(tmp, 'list.txt');
@@ -106,7 +107,7 @@ export async function render(scenePath, outPath, { scale = 1, audio = null, stil
     rmSync(tmp, { recursive: true, force: true });
     const secs = (Date.now() - t0) / 1000;
     console.log(`
-  rendered ${frames} frames (${spec.duration}s @ ${W}x${H}, ${workers} worker${workers > 1 ? 's' : ''}) in ${secs.toFixed(1)}s -> ${outPath}`);
+  rendered ${frames} frames (${spec.duration}s @ ${W}x${H}, ${workers} worker${workers > 1 ? 's' : ''}, ${blurred} with motion blur) in ${secs.toFixed(1)}s -> ${outPath}`);
     return { secs, frames, W, H, workers };
   } finally {
     await Promise.all([browser, ...extra].map(b => b.close()));

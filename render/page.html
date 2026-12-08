@@ -87,13 +87,20 @@ window.HF = {
     // cold open: the first moment shows the world at a later time (a flash-forward); captions/cards keep real time t0
     const co = !mode && spec.coldOpen && t0 < spec.coldOpen.len ? spec.coldOpen : null;
     const t = co ? co.at + t0 : t0;
-    const n = mode ? 1 : (spec.blur?.samples || 1);
+    let n = mode ? 1 : (spec.blur?.samples || 1);
+    const fps = spec.fps || 24, sh = spec.blur?.shutter ?? 0.5;
+    let a = 0, b = spec.duration;
     if (n > 1) {
-      // motion blur: average n subframes spread over the shutter, clamped to this shot so a hard cut never smears
-      const fps = spec.fps || 24, sh = spec.blur.shutter ?? 0.5;
-      let a = 0, b = spec.duration;
       for (const s of spec.shots) { if (s.t <= t) a = s.t; else { b = s.t; break; } }
       if (co) { a = Math.max(a, co.at); b = Math.min(b, co.at + co.len); } else if (spec.coldOpen && t0 >= spec.coldOpen.len) a = Math.max(a, spec.coldOpen.len);
+      // adaptive: only frames where the camera really moves during the shutter get blur (a CPU render costs n times per blurred frame)
+      const at = (x) => { cameraAt(cam, spec.shots, Math.min(b - 1e-4, Math.max(a, x)), spec.duration); return [cam.position.clone(), cam.quaternion.clone()]; };
+      const [p0, q0] = at(t - sh / fps / 2), [p1, q1] = at(t + sh / fps / 2);
+      if (p0.distanceTo(p1) < (spec.blur.minMove ?? 0.012) && q0.angleTo(q1) < (spec.blur.minTurn ?? 0.007)) n = 1;
+      else window.HF.blurred = (window.HF.blurred || 0) + 1;
+    }
+    if (n > 1) {
+      // motion blur: average n subframes spread over the shutter, clamped to this shot so a hard cut never smears
       acc ||= Object.assign(document.createElement('canvas'), { width: R.domElement.width, height: R.domElement.height });
       const ac = acc.getContext('2d');
       for (let k = 0; k < n; k++) {
