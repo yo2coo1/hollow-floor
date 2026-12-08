@@ -33,11 +33,12 @@ window.HF = {
     spec = s; acc = null;
     // quality knobs (spec.quality): the 3D can be drawn at a lower internal size and scaled up; text stays full-size
     const q = Object.assign({ aa: true, shadows: 'pcf', scale: 1 }, spec.quality || {});
+    if (spec.look === 'flat') Object.assign(q, { shadows: 'off', fx: 'off' });  // flat 2D look: clean colours, no film grain, no cast shadows
     R = new THREE.WebGLRenderer({ antialias: q.aa, preserveDrawingBuffer: true });
     R.setSize(Math.round(W * q.scale), Math.round(H * q.scale), false);
     R.shadowMap.enabled = q.shadows !== 'off';
     R.shadowMap.type = q.shadows === 'basic' ? THREE.BasicShadowMap : THREE.PCFShadowMap;
-    R.toneMapping = THREE.ACESFilmicToneMapping; R.outputColorSpace = THREE.SRGBColorSpace;
+    R.toneMapping = THREE.ACESFilmicToneMapping;  // also flat: keeps lamps and screens from clipping to white R.outputColorSpace = THREE.SRGBColorSpace;
     out = Object.assign(document.createElement('canvas'), { width: W, height: H });
     ctx = out.getContext('2d');
     built = buildScene(spec);

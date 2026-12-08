@@ -168,6 +168,11 @@ Scene rules (the renderer only knows these):
   door "open" [[t,degrees]], and "rock" [[t,radians]] (a chair or prop tilting back and forth; 0.05-0.2, 0 = still);
   a "dryer" (washer/dryer, door faces +z) takes "spin" [[t,turns per second]] (about 1 = running, 0 = stopped).
 - A new shot at least every 3-4 seconds (about every 10 words). Use "red" + "flash" events and a "hit" sound on the big scare.
+- On-screen cards (the video is a minimal 2D cartoon: one idea per sentence, one picture per idea). Use 2-4 per part, timed to
+  the words: {{"type": "card", "kind": "note", "t", "until", "title": "Rules for the night bus", "lines": [3 short rules], "hi": the
+  rule number being read}}; {{"type": "card", "kind": "rule", "t", "until", "n": 2, "text": "Lock the door"}};
+  {{"type": "card", "kind": "phone", "t", "until", "title": "Emergency alert", "lines": ["Stay indoors.", "Kill all lights."]}}.
+  "hud" may also carry "sub": a tiny status line under the counter ("NO SIGNAL", "LINE 11", "HELP IN 7 DAYS").
 - Titles: under 60 characters, end with "(Part 1)" / "(Part 2)". Thumbnails: 2-4 words. 3-5 hashtags.
 Example story (format reference only; write something completely different):
 {ex}

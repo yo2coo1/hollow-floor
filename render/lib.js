@@ -45,9 +45,17 @@ function grimeMap() {
   return grime;
 }
 const mats = new Map();
+// spec.look = 'flat': minimal 2D cartoon look (cel shading in 3 flat bands, no grime, white stick-figure people)
+let FLAT = false, ramp = null;
+const NIGHT = new THREE.Color('#1a2140');
+const toonRamp = () => ramp || (ramp = Object.assign(new THREE.DataTexture(new Uint8Array([110, 185, 255]), 3, 1, THREE.RedFormat),
+  { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, needsUpdate: true }));
 function mat(color, opts = {}) {
-  const key = color + JSON.stringify(opts);
-  if (!mats.has(key)) mats.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, flatShading: true, map: grimeMap(), ...opts }));
+  const key = (FLAT ? 'flat' : '') + color + JSON.stringify(opts);
+  const { roughness, metalness, ...rest } = opts;
+  // flat: every set colour is pulled toward one navy night palette (the reference reels never go pale or washed out)
+  if (!mats.has(key)) mats.set(key, FLAT ? new THREE.MeshToonMaterial({ color: new THREE.Color(color).lerp(NIGHT, 0.5), gradientMap: toonRamp(), ...rest })
+    : new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, flatShading: true, map: grimeMap(), ...opts }));
   return mats.get(key);
 }
 function box(w, h, d, color, opts) {
@@ -87,6 +95,50 @@ export function character({ color = '#3b82f6', skin = '#d8b48c', pants = '#2b2b3
   return { group: g, legs, arms, head, eyes, mouth, shadow };
 }
 
+// Flat look: a white stick figure (round head, dot eyes, thin limbs) with a thin ink outline and one signature colour (cap or hair + scarf).
+// Same joints as character(), so every pose and walk works unchanged. Shadow figures are black sticks with glowing eyes.
+export function stick({ color = '#3b82f6', kind = 'person', eyeColor = '#ff2020', scale = 1, hair } = {}) {
+  const g = new THREE.Group(), shadow = kind === 'shadow';
+  const fill = new THREE.MeshBasicMaterial({ color: shadow ? '#04050a' : '#eef1f7' });
+  const ink = new THREE.MeshBasicMaterial({ color: shadow ? '#000' : '#151a2b', side: THREE.BackSide });
+  const tone = (c) => new THREE.MeshBasicMaterial({ color: c });
+  const capsule = (r, len, m = fill) => { const o = new THREE.Group(); o.add(new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 10), m), new THREE.Mesh(new THREE.CapsuleGeometry(r + 0.016, len, 4, 10), ink)); return o; };
+  const ball = (r, m = fill, seg = 24) => { const o = new THREE.Group(); o.add(new THREE.Mesh(new THREE.SphereGeometry(r, seg, seg / 2), m), new THREE.Mesh(new THREE.SphereGeometry(r + 0.014, seg, seg / 2), ink)); return o; };
+  const limb = (r, len, px, py) => { const p = at(new THREE.Group(), px, py, 0); p.add(at(capsule(r, len), 0, -len / 2, 0)); g.add(p); return p; };
+  const legs = [limb(0.032, 0.4, -0.05, 0.86), limb(0.032, 0.4, 0.05, 0.86)];
+  const shins = legs.map(l => { const k = at(new THREE.Group(), 0, -0.42, 0); k.add(at(capsule(0.032, 0.4), 0, -0.2, 0)); l.add(k); return k; });  // knees, so sitting bends
+  g.add(at(capsule(0.04, 0.5), 0, 1.15, 0));
+  const arms = [limb(0.028, 0.6, -0.06, 1.36), limb(0.028, 0.6, 0.06, 1.36)];
+  const head = at(new THREE.Group(), 0, 1.66, 0), R = 0.2;  // head centred where the camera director aims face shots
+  head.add(ball(R));
+  const dark = tone(shadow ? eyeColor : '#141826');
+  const eyes = [-0.075, 0.075].map(x => at(new THREE.Mesh(new THREE.SphereGeometry(shadow ? 0.03 : 0.024, 10, 6), dark), x, 0.03, R - 0.012));
+  head.add(...eyes);
+  if (shadow) {
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot(), color: eyeColor, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    halo.scale.set(0.45, 0.22, 1); halo.position.set(0, 0.03, R + 0.05); head.add(halo);
+  }
+  const mouth = at(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.014, 0.01), dark), 0, -0.075, R - 0.01);
+  if (!shadow) {
+    head.add(mouth);
+    // signature colour: a cap for some, hair + scarf for others (picked from the colour so a character always looks the same)
+    const long = hair ?? (parseInt(color.replace('#', ''), 16) % 2 === 1);
+    if (long) {
+      const h = new THREE.Mesh(new THREE.SphereGeometry(R + 0.025, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), tone(new THREE.Color(color).multiplyScalar(0.5)));
+      h.rotation.x = -1.0; head.add(h);  // tipped back: hair frames the face from above and behind
+      const back = new THREE.Mesh(new THREE.CapsuleGeometry(R * 0.85, 0.16, 4, 12), h.material); back.position.set(0, -0.12, -0.1); head.add(back);
+      const scarf = at(new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.03, 6, 14), tone(color)), 0, 1.42, 0); scarf.rotation.x = Math.PI / 2; g.add(scarf);
+    } else {
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(R + 0.02, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.45), tone(color));
+      cap.rotation.x = -0.25; head.add(cap);
+      head.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 16, 1, false, -Math.PI / 2, Math.PI), tone(color)), 0, 0.08, 0.13));
+    }
+  }
+  g.add(head);
+  g.scale.setScalar(scale);
+  return { group: g, legs, arms, head, eyes, mouth, shadow, shins };
+}
+
 // spec: { path: [[t,x,z],...], face: [[t,deg],...], pose: [[t,'idle'|'walk'|'panic'|'still'|'point'|'sit'],...], look: [[t,yawDeg,pitchDeg]], visible: [[t,0|1]] }
 function animateCharacter(c, spec, t) {
   const p = kf(spec.path, t, false) || [0, 0];
@@ -110,6 +162,7 @@ function animateCharacter(c, spec, t) {
   if (pose === 'point') c.arms[1].rotation.x = -1.5;
   if (pose === 'sit') { c.legs[0].rotation.x = c.legs[1].rotation.x = -1.57; c.arms[0].rotation.x = c.arms[1].rotation.x = -0.35; c.group.position.y -= 0.32; }  // hips at couch-seat height
   if (pose === 'idle') c.group.position.y += Math.sin(t * 2) * 0.01;
+  if (c.shins) c.shins.forEach((k, i) => { k.rotation.x = pose === 'sit' ? 1.57 : pose === 'walk' ? Math.max(0, (i ? -sw : sw)) * 0.9 : 0; });
   const look = kf(spec.look, t);
   c.head.rotation.set(look ? THREE.MathUtils.degToRad(look[1] || 0) : 0, look ? THREE.MathUtils.degToRad(look[0]) : 0, 0);
   const vis = step(spec.visible, t);
@@ -344,6 +397,8 @@ function blob(pos, size, opacity) {
 
 // ---------- scene assembly ----------
 export function buildScene(spec) {
+  FLAT = spec.look === 'flat';
+  if (FLAT) spec = { dust: 0, ...spec, fog: { ...(spec.fog || {}), density: (spec.fog?.density ?? 0.08) * 0.35 } };
   const scene = new THREE.Scene();
   const fogColor = new THREE.Color(spec.fog?.color ?? '#0b0b12');
   scene.background = fogColor.clone();
@@ -400,7 +455,7 @@ export function buildScene(spec) {
       scene.add(blob(pb.getCenter(new THREE.Vector3()), Math.max(sz.x, sz.z) * 1.35, 0.5));
     }
   }
-  const chars = (spec.characters || []).map(cs => { const c = character(cs); scene.add(c.group); const b = blob(new THREE.Vector3(), 0.95, 0.6); scene.add(b); return { c, spec: cs, b }; });
+  const chars = (spec.characters || []).map(cs => { const c = (FLAT ? stick : character)(cs); scene.add(c.group); const b = blob(new THREE.Vector3(), 0.95, 0.6); scene.add(b); return { c, spec: cs, b }; });
   // dust drifting in the air: catches the light and gives depth (spec.dust: 0 = none, default 1)
   const nd = Math.round(260 * (spec.dust ?? 1)), dust = new THREE.BufferGeometry(), seeds = new Float32Array(nd * 3), dpos = new Float32Array(nd * 3);
   const box3 = rb.clone();
@@ -467,9 +522,9 @@ export function cameraAt(cam, shots, t, duration) {
 // ---------- 2D overlay: title card, word-by-word captions, end card, flashes, vignette ----------
 // Safe area for Reels/TikTok/Shorts: keep text between 14% and 72% of height, 9% side margins.
 export function drawOverlay(ctx, spec, t, W, H, mode) {
-  const u = W / 1080;
+  const u = W / 1080, flat = spec.look === 'flat';
   const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.75);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.75)');
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(0,0,0,${flat ? 0.45 : 0.75})`);
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
 
   for (const e of spec.events || []) if (e.type === 'flash' && t >= e.t && t < e.t + 0.2) {
@@ -491,7 +546,7 @@ export function drawOverlay(ctx, spec, t, W, H, mode) {
 
   if (mode === 'thumb') return drawThumb(ctx, spec, W, H, u, font, wrap, stroke);
 
-  if (spec.title && t < (spec.title.until ?? 1.2)) {
+  if (spec.title && !flat && t < (spec.title.until ?? 1.2)) {
     const a = clamp01(((spec.title.until ?? 1.2) - t) / 0.25);
     ctx.globalAlpha = a;
     const lines = wrap(spec.title.text.toUpperCase(), 110, W * 0.82);
@@ -522,6 +577,8 @@ export function drawOverlay(ctx, spec, t, W, H, mode) {
     ctx.fillStyle = '#e8ffe8'; ctx.textAlign = 'right'; ctx.fillText('REC', W - 150 * u, H * 0.16);
     ctx.restore(); ctx.textAlign = 'center';
   }
+
+  if (flat) return drawFlat(ctx, spec, t, W, H, u, font, wrap);
 
   // Part 1 choice card: the viewer vote
   const cc = spec.choiceCard;
@@ -612,6 +669,151 @@ export function drawOverlay(ctx, spec, t, W, H, mode) {
     }
   }
 
+}
+
+// Flat look overlays, reverse-engineered from minimal 2D story reels: a HUD block top-left (red dot + series label, big counter),
+// rule / note / phone cards, an A-or-B choice screen with a countdown ring, and karaoke captions
+// (spoken words white, the current word yellow, the rest of the chunk dim). Captions are still drawn last.
+function drawFlat(ctx, spec, t, W, H, u, font, wrap) {
+  const YEL = '#ffc93c', RED = '#ff3b3b', NAVY = 'rgba(10,13,24,0.9)';
+  const text = (txt, x, y, fill, lw = 9) => {  // white text with a thin ink edge and a soft dark glow behind it (readable on any frame)
+    ctx.save(); ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 24 * u; ctx.shadowOffsetY = 4 * u;
+    ctx.lineWidth = lw * u; ctx.strokeStyle = '#0b0e18'; ctx.strokeText(txt, x, y);
+    ctx.shadowColor = 'transparent'; ctx.fillStyle = fill; ctx.fillText(txt, x, y); ctx.restore();
+  };
+  const fitFont = (txt, px, maxW) => { ctx.font = font(px); const w = ctx.measureText(txt).width; if (w > maxW) ctx.font = font(px * maxW / w); };
+  const fade = (t0, t1) => clamp01((t - t0) / 0.18) * clamp01((t1 - t) / 0.18);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+
+  if (spec.title && t < (spec.title.until ?? 1.2)) {
+    ctx.globalAlpha = clamp01(((spec.title.until ?? 1.2) - t) / 0.25);
+    const lines = wrap(spec.title.text.toUpperCase(), 100, W * 0.84);
+    lines.forEach((l, i) => { ctx.font = font(100); text(l, W / 2, H * 0.3 + (i - (lines.length - 1) / 2) * 112 * u, i === lines.length - 1 ? YEL : '#fff'); });
+    ctx.globalAlpha = 1;
+  }
+
+  // cards: {type:'card', kind:'rule'|'note'|'phone', t, until, n?, text?, title?, lines?, hi?}
+  for (const e of spec.events || []) {
+    const end = e.until ?? e.t + 3;
+    if (e.type !== 'card' || t < e.t || t >= end) continue;
+    const a = fade(e.t, end), sc = 0.9 + 0.1 * clamp01((t - e.t) / 0.18);
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, H * 0.4); ctx.scale(sc, sc);  // below the HUD, above the captions
+    if (e.kind === 'rule') {
+      ctx.font = font(52); const label = `RULE #${e.n ?? 1}`, pw = ctx.measureText(label).width + 64 * u;
+      ctx.fillStyle = '#e8352b'; ctx.beginPath(); ctx.roundRect(-pw / 2, -150 * u, pw, 84 * u, 42 * u); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(label, 0, -106 * u);
+      wrap((e.text || '').toUpperCase(), 92, W * 0.84).forEach((l, i) => { ctx.font = font(92); text(l, 0, 10 * u + i * 104 * u, '#fff8e8'); });
+    } else if (e.kind === 'phone') {
+      const pw = W * 0.72, ph = H * 0.36;
+      ctx.fillStyle = '#0f121b'; ctx.strokeStyle = '#2b3042'; ctx.lineWidth = 12 * u;
+      ctx.beginPath(); ctx.roundRect(-pw / 2, -ph / 2, pw, ph, 64 * u); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1c2030'; ctx.fillRect(-pw / 2 + 24 * u, -ph / 2 + 90 * u, pw - 48 * u, 130 * u);
+      ctx.fillStyle = YEL; ctx.beginPath(); const tx = -pw / 2 + 90 * u, ty = -ph / 2 + 155 * u;
+      ctx.moveTo(tx, ty - 34 * u); ctx.lineTo(tx + 38 * u, ty + 30 * u); ctx.lineTo(tx - 38 * u, ty + 30 * u); ctx.fill();
+      ctx.fillStyle = '#111'; ctx.font = font(40); ctx.fillText('!', tx, ty + 8 * u);
+      ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = font(44); ctx.fillText((e.title || 'EMERGENCY ALERT').toUpperCase(), tx + 64 * u, ty - 16 * u);
+      ctx.fillStyle = '#9aa0b4'; ctx.font = font(28); ctx.fillText('now', tx + 64 * u, ty + 30 * u);
+      let y = -ph / 2 + 300 * u;
+      (e.lines || []).forEach((ln, i) => wrap(ln.toUpperCase(), 66, pw - 120 * u).forEach(l => { ctx.font = font(66); ctx.fillStyle = i ? YEL : '#fff'; ctx.fillText(l, -pw / 2 + 60 * u, y); y += 80 * u; }));
+    } else {  // a paper note taped up: numbered rules, the current one marked with a yellow highlighter
+      const pw = W * 0.78, ph = H * 0.34;
+      ctx.rotate(-0.025);
+      ctx.fillStyle = '#efe6cf'; ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 30 * u; ctx.fillRect(-pw / 2, -ph / 2, pw, ph); ctx.shadowColor = 'transparent';
+      ctx.fillStyle = 'rgba(214,204,170,0.85)'; ctx.fillRect(-90 * u, -ph / 2 - 26 * u, 180 * u, 52 * u);
+      ctx.fillStyle = '#2b2a28'; fitFont((e.title || 'RULES').toUpperCase(), 62, pw * 0.8); ctx.fillText((e.title || 'RULES').toUpperCase(), 0, -ph / 2 + 80 * u);
+      ctx.strokeStyle = '#2b2a28'; ctx.lineWidth = 4 * u; ctx.beginPath();
+      for (let x = -150; x <= 150; x += 10) ctx.lineTo(x * u, -ph / 2 + 128 * u + Math.sin(x / 9) * 4 * u);
+      ctx.stroke();
+      ctx.textAlign = 'left'; let y = -ph / 2 + 200 * u;
+      (e.lines || []).forEach((ln, i) => {
+        const ls = wrap(`${i + 1}. ${ln}`.toUpperCase(), 46, pw - 110 * u);
+        if (e.hi === i + 1) { ctx.fillStyle = 'rgba(255,214,74,0.8)'; ctx.fillRect(-pw / 2 + 44 * u, y - 30 * u, pw - 90 * u, ls.length * 58 * u + 4 * u); }
+        ls.forEach(l => { ctx.font = font(46); ctx.fillStyle = '#2b2a28'; ctx.fillText(l, -pw / 2 + 55 * u, y); y += 58 * u; });
+        y += 18 * u;
+      });
+    }
+    ctx.restore(); ctx.textAlign = 'center'; ctx.globalAlpha = 1;
+  }
+
+  const cc = spec.choiceCard;  // the vote: a full A-or-B screen with a 5-second countdown ring
+  if (cc && t >= cc.from) {
+    const k = clamp01((t - cc.from) / 0.3), el = t - cc.from;
+    ctx.save(); ctx.globalAlpha = k;
+    ctx.fillStyle = NAVY; ctx.fillRect(0, 0, W, H);
+    const cx = W / 2, cy = H * 0.215, r = 62 * u;
+    ctx.lineWidth = 9 * u; ctx.strokeStyle = 'rgba(255,59,59,0.25)'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = RED; ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (el < 5 ? 1 - (el % 1) : 0.02)); ctx.stroke();
+    ctx.font = font(70); ctx.fillStyle = RED; ctx.fillText(String(Math.max(1, 5 - Math.floor(el))), cx, cy + 4 * u);
+    ctx.setLineDash([16 * u, 14 * u]); ctx.lineWidth = 4 * u; ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    ctx.beginPath(); ctx.moveTo(cx, H * 0.28); ctx.lineTo(cx, H * 0.5); ctx.stroke(); ctx.setLineDash([]);
+    [['A', cc.a, W * 0.27, YEL], ['B', cc.b, W * 0.73, '#fff']].forEach(([n, label, x, col], i) => {
+      const s = 1 + 0.12 * clamp01(1 - (el - 0.15 * i) / 0.25);  // each letter pops in
+      ctx.font = font(230 * s); text(n, x, H * 0.35, col, 10);
+      fitFont(label.toUpperCase(), 76, W * 0.4); text(label.toUpperCase(), x, H * 0.46, col);
+    });
+    fitFont((cc.prompt || 'What would you do?').toUpperCase(), 62, W * 0.86); text((cc.prompt || 'What would you do?').toUpperCase(), W / 2, H * 0.535, '#fff');
+    ctx.font = font(40); ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText(`COMMENT A OR B · ${(cc.footer || 'PART 2 TOMORROW').toUpperCase()}`, W / 2, H * 0.7);
+    ctx.restore();
+  }
+
+  if (spec.endCard && t >= spec.endCard.from) {
+    ctx.globalAlpha = clamp01((t - spec.endCard.from) / 0.3);
+    ctx.fillStyle = NAVY; ctx.fillRect(0, 0, W, H);
+    wrap(spec.endCard.text.toUpperCase(), 84, W * 0.82).forEach((l, i, arr) => { ctx.font = font(84); text(l, W / 2, H * 0.4 + (i - (arr.length - 1) / 2) * 100 * u, i === arr.length - 1 ? YEL : '#fff'); });
+    ctx.globalAlpha = 1;
+  }
+
+  // HUD block top-left, the whole video: "● HOLLOW FLOOR · PART 1" over a big counter ("FLOOR 13") that steps on every scare
+  if (!(spec.events || []).some(e => e.type === 'cctv' && t >= e.t && t < e.until)) {
+    ctx.save(); ctx.textAlign = 'left';
+    const x = W * 0.07; let y = H * 0.115;
+    if (spec.pill) { ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(x + 11 * u, y, 11 * u, 0, Math.PI * 2); ctx.fill(); ctx.font = font(32); text(spec.pill, x + 34 * u, y + 2 * u, '#fff', 5); }
+    const steps = (spec.hudSteps || []).filter(h => h.t <= t), hs = steps.at(-1);
+    if (hs) {
+      const m = hs.text.match(/^(.*?)\s*([+-]?\d+)$/), label = m ? m[1] : '', num = m ? m[2] : hs.text, since = t - hs.t;
+      const hot = hs.t > 0 && since < 0.6, pop = hs.t > 0 && since < 0.3 ? 1 + 0.2 * (1 - since / 0.3) : 1;
+      y += 84 * u;
+      ctx.font = font(50); text(label, x, y + 12 * u, '#fff', 6); let nx = x + (label ? ctx.measureText(label + ' ').width : 0);
+      ctx.font = font(104 * pop); text(num, nx, y, hot ? RED : '#fff', 7);
+      const prev = steps.at(-2);
+      if (prev && since < 1.6) {  // "+1" / "-1" tag next to the counter for a moment, like a clock that jumps ahead
+        const pm = prev.text.match(/([+-]?\d+)$/), d = pm && m ? Number(num) - Number(pm[1]) : 0;
+        if (d) { nx += ctx.measureText(num + ' ').width; ctx.font = font(40); ctx.globalAlpha = clamp01((1.6 - since) / 0.3); text(`${d > 0 ? '+' : ''}${d}`, nx, y, YEL, 5); ctx.globalAlpha = 1; }
+      }
+    }
+    if (spec.hudSub) { y += 70 * u; ctx.font = font(30); ctx.fillStyle = '#ff6a55'; ctx.fillText(spec.hudSub.toUpperCase(), x, y); }
+    ctx.restore();
+  }
+
+  const words = spec.captions || [];  // karaoke captions, 2-3 words, lower middle (owner: 62% of height, 84 px, always on top)
+  const cur = words.findIndex(w => t >= w.t0 && t < w.t1 + 0.25);
+  if (cur < 0) return;
+  const brk = (i) => /[.!?…]$/.test(words[i - 1].w) || words[i].t0 - words[i - 1].t1 > 0.4 || words[i].who !== words[i - 1].who;
+  let start = 0;
+  for (let i = 1, n = 1; i <= cur; i++, n++) if (n >= 3 || brk(i)) { start = i; n = 0; }
+  let end = start + 1;
+  while (end < words.length && end - start < 3 && !brk(end)) end++;
+  const chunk = words.slice(start, end), who = words[start].who;
+  const full = chunk.map(w => w.w.toUpperCase()).join(' ');
+  fitFont(full, 84, W * 0.86);
+  const px = parseFloat(ctx.font) / u, fw = ctx.measureText(full).width, cy = H * 0.62;
+  const s = 1 + 0.07 * clamp01(1 - (t - chunk[0].t0) / 0.12);  // each new chunk pops in
+  ctx.save(); ctx.translate(W / 2, cy); ctx.scale(s, s); ctx.translate(-W / 2, -cy);
+  if (who) {
+    ctx.font = font(38); const tw = ctx.measureText(who).width + 36 * u, tx = W / 2 - fw / 2;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(tx, cy - 112 * u, tw, 54 * u, 27 * u); ctx.fill();
+    ctx.textAlign = 'left'; ctx.fillStyle = '#141826'; ctx.fillText(who, tx + 18 * u, cy - 84 * u);
+  }
+  ctx.textAlign = 'left'; ctx.font = font(px);
+  let x = W / 2 - fw / 2;
+  for (const w of chunk) {
+    const txt = w.w.toUpperCase(), key = (spec.keywords || []).includes(w.w.toLowerCase().replace(/[^\w']/g, ''));
+    const col = t >= w.t0 && t < w.t1 ? YEL : t >= w.t1 ? (key ? YEL : '#fff') : '#8b90a0';  // words still to come: grey
+    text(txt, x, cy, col);
+    x += ctx.measureText(txt + ' ').width;
+  }
+  ctx.restore(); ctx.textAlign = 'center';
 }
 
 // Thumbnail: same brand fonts/colors on every video. Dark scene frame, 2-4 big words (last one red), part badge, channel tag.

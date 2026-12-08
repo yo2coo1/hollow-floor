@@ -108,6 +108,10 @@ pacing = { "slow-burn" = 3.95, steady = 3.4, frantic = 2.5 }                    
 "message" = "it leaves me a final message, note or voicemail"
 
 [render]
+# Look: "flat" = minimal 2D cartoon (white stick figures, flat colours, HUD block, karaoke captions, A/B choice screen; owner 2026-12-08)
+#       "film" = the 3D film look (grain, shadows, motion blur)
+style = "flat"
+flat_scale = 1.0   # flat look renders at full size (no shadows or blur, so it is still cheaper than film at 0.75)
 # 3D is drawn at this fraction of 1080x1920, then scaled up; text is always full resolution.
 # Measured on CPU: 1.0 = 292 ms/frame, 0.75 = 128 ms/frame (near-identical look), 0.6 = 99 ms/frame (slightly softer).
 scale = 0.75

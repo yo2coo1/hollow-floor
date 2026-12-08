@@ -174,7 +174,8 @@ def scene_for(story, key):
 
 PROP_TYPES = {"door", "bulb", "window", "bed", "table", "chair", "tv", "phone", "crate", "shelf", "couch", "lamp", "note", "fridge", "counter", "coin", "bottle", "plank", "liftdoor", "glow", "dryer"}
 SHOT_TPLS = {"wide", "push", "face", "ots", "low", "insert", "peephole", "pov"}
-EVENT_TYPES = {"flicker", "blackout", "dim", "off", "red", "flash", "peephole", "cctv"}
+EVENT_TYPES = {"flicker", "blackout", "dim", "off", "red", "flash", "peephole", "cctv", "card"}
+CARD_KINDS = {"rule", "note", "phone"}  # flat look on-screen cards
 SFX_TYPES = {"footsteps", "creak", "hit", "buzz", "knock", "ring"}
 try:  # v3: any sound in the sfx/ library may be cued by name too (door_slam, phone_vibrate, chain, ...)
     SFX_TYPES |= {k for k, v in json.loads((ROOT / "sfx" / "manifest.json").read_text()).items() if not v["bed"]}
@@ -205,6 +206,8 @@ def scene_problems(story):
         for e in sc.get("events", []):
             if e.get("type") not in EVENT_TYPES:
                 p.append(f"{key}: unknown event '{e.get('type')}'")
+            elif e["type"] == "card" and (e.get("kind") not in CARD_KINDS or not (e.get("text") or e.get("lines"))):
+                p.append(f"{key}: a card needs a kind in {sorted(CARD_KINDS)} and text (rule) or lines (note, phone)")
         for a in sc.get("audio", []):
             if a.get("type") not in SFX_TYPES:
                 p.append(f"{key}: unknown sound '{a.get('type')}'")

@@ -89,13 +89,17 @@ def build(scene_path, script, out_mp4, scale=1.0, attempt=0):
     scene["captions"] = words
     if scene.get("hud"):  # the counter steps on every scare; Part 2 carries on from where Part 1 stopped
         h = scene.pop("hud"); step = h.get("step", -1)
+        if h.get("sub"):
+            scene["hudSub"] = h["sub"]
         n = h["from"] + (step * h.get("p1_scares", len(scares)) if h["part"] == 2 else 0)
         scene["hudSteps"] = [{"t": 0, "text": f'{h["label"]} {n}'}] + [
             {"t": round(t + 0.08, 3), "text": f'{h["label"]} {n + step * (i + 1)}'} for i, t in enumerate(scares)]
     r_cfg = CONFIG.get("render", {})
-    scene.setdefault("quality", {"aa": True, "shadows": r_cfg.get("shadows", "basic"), "scale": r_cfg.get("scale", 0.75)})
+    scene.setdefault("look", r_cfg.get("style", "film"))  # "flat" = minimal 2D cartoon (stick figures, HUD, karaoke captions); "film" = the 3D v1/v3 look
+    flat = scene["look"] == "flat"
+    scene.setdefault("quality", {"aa": True, "shadows": "off" if flat else r_cfg.get("shadows", "basic"), "scale": r_cfg.get("flat_scale", 1.0) if flat else r_cfg.get("scale", 0.75)})
     scene.setdefault("fps", r_cfg.get("fps", 24))
-    if r_cfg.get("blur_samples", 1) > 1:  # motion blur: subframes over a 180-degree shutter, never across a cut
+    if r_cfg.get("blur_samples", 1) > 1 and not flat:  # flat cartoons stay crisp (and it saves 4x on moving shots)  # motion blur: subframes over a 180-degree shutter, never across a cut
         scene.setdefault("blur", {"samples": r_cfg["blur_samples"], "shutter": r_cfg.get("shutter", 0.5)})
     (work / "scene.resolved.json").write_text(json.dumps(scene, indent=1))
     mix = work / "mix.wav"
