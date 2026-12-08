@@ -109,6 +109,28 @@ def footsteps(scene, duration, step_name):
     return cues
 
 
+# FORMAT_GUIDE "foley carries the horror": a prop that visibly moves on screen with nothing cued near it gets its sound
+# (door swings, chairs rocking, a dryer starting). Only real on-screen motion, so foley never adds story the picture lacks.
+MOTION_FOLEY = {"open": {"door": "door_creak", "liftdoor": "door_open", "window": "window", "fridge": "door_open"},
+                "rock": {"*": "floor_creak", "bed": "bed_creak"}, "spin": {"dryer": "thump"}}
+
+
+def shot_foley(scene, cues, duration):
+    out = []
+    for prop in scene.get("props", []):
+        for key, by_type in MOTION_FOLEY.items():
+            name = by_type.get(prop.get("type")) or by_type.get("*")
+            kf = prop.get(key)
+            if not name or not isinstance(kf, list):
+                continue
+            for (t0, v0), (t1, v1) in zip(kf, kf[1:]):
+                if abs(v1 - v0) < (5 if key == "open" else 0.03) or t1 - t0 > 6:
+                    continue  # still, or too slow to be heard
+                if not any(abs(c["t"] - t0) < 0.6 for c in cues + out) and 0 <= t0 < duration:
+                    out.append({"t": round(t0, 3), "name": name, "gain": 0.4, "why": f"{prop.get('name', prop.get('type'))} moves on screen"})
+    return out
+
+
 def plan(scene, markers, fps=24, salt=0):
     style = scene.get("style") or {}
     duration = scene["duration"]
@@ -127,6 +149,7 @@ def plan(scene, markers, fps=24, salt=0):
             names = LEGACY.get(kind, [kind])
             cues.append({"t": t, "name": names[int(t * 10) % len(names)], "gain": min(0.9, a.get("gain", 0.4) * 1.6), "why": f"{kind} cue"})
     cues += footsteps(scene, duration, step_name)
+    cues += shot_foley(scene, cues, duration)
     for e in scene.get("events", []):
         if e["type"] == "flicker":
             hums.append({"t": e["t"], "until": e["until"], "gain": 0.07})
@@ -156,7 +179,12 @@ def plan(scene, markers, fps=24, salt=0):
     if re.search(r"rain|storm", style.get("setting", ""), re.I) and "bed_rain" not in beds:
         beds.append("bed_rain")
     beds.append("bed_drone")
-    return {"salt": salt, "duration": duration, "surface": step_name, "beds": beds, "hums": hums, "cues": sorted(cues, key=lambda c: c["t"]),
+    shots = scene.get("shots", [])
+    shot_list = [{"t": sh["t"], "until": shots[i + 1]["t"] if i + 1 < len(shots) else duration, "tpl": sh.get("tpl"), "target": sh.get("target"),
+                  "sounds": [c["name"] for c in cues if sh["t"] <= c["t"] < (shots[i + 1]["t"] if i + 1 < len(shots) else duration)],
+                  "silence": any(sh["t"] <= b and a < (shots[i + 1]["t"] if i + 1 < len(shots) else duration) for a, b in silences)}
+                 for i, sh in enumerate(shots)]
+    return {"salt": salt, "duration": duration, "surface": step_name, "shots": shot_list, "beds": beds, "hums": hums, "cues": sorted(cues, key=lambda c: c["t"]),
             "silences": silences, "hits": sorted({c["t"] for c in cues if c.get("hit") and c["t"] > 0})}
 
 

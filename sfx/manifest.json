@@ -1198,5 +1198,83 @@
   "bed": false,
   "source": "earshot 1.0.0",
   "licence": "Earshot output, free for commercial use (Earshot code: MIT, github.com/Leonxlnx/earshot)"
+ },
+ "bell_small": {
+  "sfxwright_recipe": "modal metal size=0.8 hardness=0.1, trimmed 0.75 s + 0.2 s fade",
+  "takes": [
+   {
+    "file": "bell_small_1.ogg",
+    "seconds": 0.75,
+    "sync": 0.0008,
+    "peak_db": -3.1
+   },
+   {
+    "file": "bell_small_2.ogg",
+    "seconds": 0.706,
+    "sync": 0.0008,
+    "peak_db": -3.1
+   },
+   {
+    "file": "bell_small_3.ogg",
+    "seconds": 0.75,
+    "sync": 0.0008,
+    "peak_db": -3.1
+   }
+  ],
+  "bed": false,
+  "source": "sfxwright 0.6.1 synth (procedural, no model)",
+  "licence": "own-made (procedural synthesis), free for commercial use"
+ },
+ "flashlight_click": {
+  "sfxwright_recipe": "click hz=2600 q=6 decay_ms=35",
+  "takes": [
+   {
+    "file": "flashlight_click_1.ogg",
+    "seconds": 0.107,
+    "sync": 0.0003,
+    "peak_db": -3.1
+   },
+   {
+    "file": "flashlight_click_2.ogg",
+    "seconds": 0.107,
+    "sync": 0.0005,
+    "peak_db": -3.1
+   },
+   {
+    "file": "flashlight_click_3.ogg",
+    "seconds": 0.107,
+    "sync": 0.0004,
+    "peak_db": -3.1
+   }
+  ],
+  "bed": false,
+  "source": "sfxwright 0.6.1 synth (procedural, no model)",
+  "licence": "own-made (procedural synthesis), free for commercial use"
+ },
+ "wheel_squeak": {
+  "sfxwright_recipe": "creak hz=1500 seconds=0.7",
+  "takes": [
+   {
+    "file": "wheel_squeak_1.ogg",
+    "seconds": 0.7,
+    "sync": 0.0007,
+    "peak_db": -3.1
+   },
+   {
+    "file": "wheel_squeak_2.ogg",
+    "seconds": 0.7,
+    "sync": 0.0005,
+    "peak_db": -3.1
+   },
+   {
+    "file": "wheel_squeak_3.ogg",
+    "seconds": 0.7,
+    "sync": 0.0004,
+    "peak_db": -3.1
+   }
+  ],
+  "bed": false,
+  "source": "sfxwright 0.6.1 synth (procedural, no model)",
+  "licence": "own-made (procedural synthesis), free for commercial use"
  }
 }

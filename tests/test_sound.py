@@ -25,3 +25,9 @@ assert not any(c["name"] == "knock" and c["t"] == 11.6 for c in p["cues"]), "a c
 assert any(c["name"] == "knock" for c in p["cues"]) and any(c["name"] == "boom" and c.get("hit") for c in p["cues"])
 assert sound.plan(scene, {"scare1": 12.01}, salt=1)["salt"] == 1
 print("sound self-check: OK")
+# motion foley: a door that swings on screen with no cue gets a creak; a still door and an already-cued swing do not
+sc = {"props": [{"name": "d", "type": "door", "open": [[1.0, 0], [1.8, 80]]}, {"name": "e", "type": "door", "open": [[0, 0], [9, 0]]}]}
+from hollowfloor import sound as _s
+assert [c["name"] for c in _s.shot_foley(sc, [], 60)] == ["door_creak"]
+assert _s.shot_foley(sc, [{"t": 1.2, "name": "knock"}], 60) == []
+print("motion foley self-check: OK")
