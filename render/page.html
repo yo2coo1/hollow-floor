@@ -83,13 +83,17 @@ window.HF = {
     for (const k in r) r[k] = Math.round(r[k] / n);
     return r;
   },
-  frame(t, mode) {
+  frame(t0, mode) {
+    // cold open: the first moment shows the world at a later time (a flash-forward); captions/cards keep real time t0
+    const co = !mode && spec.coldOpen && t0 < spec.coldOpen.len ? spec.coldOpen : null;
+    const t = co ? co.at + t0 : t0;
     const n = mode ? 1 : (spec.blur?.samples || 1);
     if (n > 1) {
       // motion blur: average n subframes spread over the shutter, clamped to this shot so a hard cut never smears
       const fps = spec.fps || 24, sh = spec.blur.shutter ?? 0.5;
       let a = 0, b = spec.duration;
       for (const s of spec.shots) { if (s.t <= t) a = s.t; else { b = s.t; break; } }
+      if (co) { a = Math.max(a, co.at); b = Math.min(b, co.at + co.len); } else if (spec.coldOpen && t0 >= spec.coldOpen.len) a = Math.max(a, spec.coldOpen.len);
       acc ||= Object.assign(document.createElement('canvas'), { width: R.domElement.width, height: R.domElement.height });
       const ac = acc.getContext('2d');
       for (let k = 0; k < n; k++) {
@@ -106,7 +110,7 @@ window.HF = {
       draw(t);
       ctx.drawImage(R.domElement, 0, 0, out.width, out.height);
     }
-    drawOverlay(ctx, spec, t, out.width, out.height, mode);
+    drawOverlay(ctx, spec, t0, out.width, out.height, mode);
     return out.toDataURL('image/jpeg', 0.92).slice(23);
   },
 };

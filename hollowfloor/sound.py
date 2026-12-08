@@ -20,7 +20,8 @@ LIB = ROOT / "sfx"
 SILENCE = 0.7          # planned silence before each scare hit (s)
 STEP_PERIOD = math.pi / 9  # render/lib.js swings legs with sin(9t): one foot plant every pi/9 s
 LEGACY = {"creak": ["floor_creak", "door_creak"], "knock": ["knock", "knock_hollow"], "ring": ["phone_ring"]}
-SURFACES = [(r"snow|ice|frozen", "step_snow"), (r"forest|woods|trail|camp", "step_twigs"), (r"gravel|road|lot|farm|field", "step_gravel"),
+SURFACES = [(r"home|house|apartment|cabin|attic|bedroom|kitchen|hallway|cottage|farmhouse|church", "step_wood"),
+            (r"snow|ice|frozen", "step_snow"), (r"forest|woods|trail|camp", "step_twigs"), (r"gravel|road|lot|farm|field", "step_gravel"),
             (r"office|hospital|store|mall|school|station|lab|hotel|motel|laundromat|lobby|elevator|bathroom|pool", "step_tile"),
             (r"street|parking|garage|basement|tunnel|warehouse|depot|rink|bridge|platform", "step_concrete")]
 BEDS = {"storm": ["bed_rain", "bed_wind"], "snow": ["bed_wind"], "sodium": ["bed_city"], "neon": ["bed_city"],
@@ -49,7 +50,7 @@ def _load(file):
 
 def surface(setting):
     for pat, name in SURFACES:
-        if re.search(pat, setting or "", re.I):
+        if re.search(r"\b(?:" + pat + r")s?\b", setting or "", re.I):  # whole words; indoor rooms win over the street outside
             return name
     return "step_wood"
 
@@ -144,6 +145,10 @@ def plan(scene, markers, fps=24, salt=0):
         cues.append({"t": round(s0, 3), "name": rise, "gain": 0.5, "why": f"build into {k}", "ends_at_sync": True})
         cues.append({"t": t, "name": "boom", "gain": 1.0, "why": f"{k} hit", "hit": True})
         cues.append({"t": t, "name": ["timpani", "bass_drum", "door_slam"][int(t) % 3], "gain": 0.7, "why": f"{k} hit layer", "hit": True})
+    if scene.get("coldOpen"):  # the flash-forward opens on a hit and leaves on a whoosh into the cut
+        L = scene["coldOpen"]["len"]
+        cues.append({"t": 0.0, "name": "boom", "gain": 0.6, "why": "cold open hit", "hit": True})
+        cues.append({"t": L, "name": "whoosh_low", "gain": 0.45, "why": "cut back from the cold open"})
     # drop cues that land inside a planned silence (except the hits that end it)
     cues = [c for c in cues if c.get("hit") or c.get("ends_at_sync") or not any(a <= c["t"] < b for a, b in silences)]
     look = (style.get("look") or "moonlit")
@@ -152,7 +157,7 @@ def plan(scene, markers, fps=24, salt=0):
         beds.append("bed_rain")
     beds.append("bed_drone")
     return {"salt": salt, "duration": duration, "surface": step_name, "beds": beds, "hums": hums, "cues": sorted(cues, key=lambda c: c["t"]),
-            "silences": silences, "hits": sorted({c["t"] for c in cues if c.get("hit")})}
+            "silences": silences, "hits": sorted({c["t"] for c in cues if c.get("hit") and c["t"] > 0})}
 
 
 def _place(buf, x, t, gain):

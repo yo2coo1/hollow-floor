@@ -89,12 +89,12 @@ def video_checks(mp4, scene, plan, m, probs):
     if frozen:
         probs.append(f"frozen picture at {', '.join(f'{a:.1f}s' for a, _ in frozen)}")
     # strong first second: not dark, not flat, already moving
-    log = _ff(["-t", "1", "-i", str(mp4), "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YAVG:key=lavfi.signalstats.YDIF", "-an", "-f", "null", "-"])
+    log = _ff(["-t", "1", "-i", str(mp4), "-vf", "signalstats,metadata=print", "-an", "-f", "null", "-"])
     y = [float(x) for x in re.findall(r"YAVG=([\d.]+)", log)]
     dif = [float(x) for x in re.findall(r"YDIF=([\d.]+)", log)]
     m["first_second_luma"] = round(float(np.mean(y)), 1) if y else 0
     m["first_second_motion"] = round(float(np.mean(dif[1:])), 2) if len(dif) > 1 else 0
-    if m["first_second_luma"] < 28:
+    if m["first_second_luma"] < 12:  # near black; a red-lit or night opening sits at 15-25
         probs.append(f"first second too dark (luma {m['first_second_luma']})")
     if m["first_second_motion"] < 0.3:
         probs.append("first second is static")

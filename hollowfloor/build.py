@@ -5,6 +5,7 @@ Scene JSON may use time references instead of numbers anywhere a time goes:
   "end", "end+1.2"         when narration ends"""
 import json
 import re
+import zlib
 import subprocess
 from pathlib import Path
 
@@ -58,7 +59,14 @@ def build(scene_path, script, out_mp4, scale=1.0, attempt=0):
     out = Path(out_mp4); work = out.with_suffix("")
     work.mkdir(parents=True, exist_ok=True)
     narr = work / "narration.wav"
-    r = voice.speak(script, narr, engine=v["engine"], voice=v["voice_id"], rate=v["rate"], pitch=v["pitch"], roles=v.get("roles"))
+    cache = work / "narration.json"  # a retry re-uses the voice (the slow part, ~15 min on CPU) when the script is unchanged
+    key = {"script": script, "engine": v["engine"], "voice": v["voice_id"]}
+    c = json.loads(cache.read_text()) if cache.exists() and narr.exists() else {}
+    if c.get("key") == key:
+        r = c["r"]
+    else:
+        r = voice.speak(script, narr, engine=v["engine"], voice=v["voice_id"], rate=v["rate"], pitch=v["pitch"], roles=v.get("roles"))
+        cache.write_text(json.dumps({"key": key, "r": {"markers": r["markers"], "seconds": r["seconds"]}}))
     words = voice.word_times(narr, script)
     markers = {**r["markers"], "end": r["seconds"]}
     raw = scene_path if isinstance(scene_path, dict) else json.loads(Path(scene_path).read_text())
@@ -68,6 +76,13 @@ def build(scene_path, script, out_mp4, scale=1.0, attempt=0):
     scene = director.apply(scene)
     sv3 = CONFIG.get("sound", {}).get("engine") == "v3"
     fps = scene.get("fps") or CONFIG.get("render", {}).get("fps", 24)
+    scares = sorted(t for k, t in markers.items() if k.startswith("scare"))
+    co = CONFIG.get("render", {}).get("cold_open", 0)
+    if co and scares and scene["duration"] > 20:
+        # strong first second: flash forward to a scare for a moment, then a hard cut back to the start.
+        # Which scare varies per story so openings don't all look alike.
+        pick = scares[zlib.crc32(str(scene.get("name", "")).encode()) % len(scares)]
+        scene["coldOpen"] = {"at": round(pick + 0.08, 3), "len": co}
     if sv3:
         splan = sound.plan(scene, markers, fps, salt=attempt)  # a retry gets other takes and bed offsets
         splan["uncut_hits"] = snap_cuts(scene["shots"], splan["hits"], scene["duration"])
