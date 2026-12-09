@@ -10,10 +10,10 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
-from scipy.signal import resample_poly
+from scipy.signal import butter, resample_poly, sosfilt
 
 from . import audio
-from .config import ROOT
+from .config import CONFIG, ROOT
 
 SR = audio.SR
 LIB = ROOT / "sfx"
@@ -142,7 +142,7 @@ def plan(scene, markers, fps=24, salt=0):
             for i, tt in enumerate(np.arange(t, a["until"], a.get("every", 0.55))):
                 cues.append({"t": round(float(tt), 3), "name": step_name, "gain": a.get("gain", 0.3), "why": "footsteps cue"})
         elif kind == "buzz":
-            hums.append({"t": t, "until": a["until"], "gain": a.get("gain", 0.05)})
+            hums.append({"t": t, "until": min(a["until"], t + 1.0), "gain": min(0.03, a.get("gain", 0.05))})  # owner 2026-12-09: a long buzz is the annoying noise; a short flicker only
         elif kind == "hit":
             pass  # hits come from the scare markers below, layered and with silence before them
         else:
@@ -152,7 +152,7 @@ def plan(scene, markers, fps=24, salt=0):
     cues += shot_foley(scene, cues, duration)
     for e in scene.get("events", []):
         if e["type"] == "flicker":
-            hums.append({"t": e["t"], "until": e["until"], "gain": 0.07})
+            hums.append({"t": e["t"], "until": min(e["until"], e["t"] + 1.0), "gain": 0.03})
             cues.append({"t": e["t"], "name": "switch", "gain": 0.35, "why": "light flickers"})
         elif e["type"] in ("blackout", "off"):
             cues.append({"t": e["t"], "name": "switch", "gain": 0.5, "why": "lights go out"})
@@ -178,7 +178,8 @@ def plan(scene, markers, fps=24, salt=0):
     beds = list(BEDS.get(look, ["bed_room"]))
     if re.search(r"rain|storm", style.get("setting", ""), re.I) and "bed_rain" not in beds:
         beds.append("bed_rain")
-    beds.append("bed_drone")
+    if CONFIG.get("sound", {}).get("drone", False):  # owner 2026-12-09: no constant drone under the story (it was the annoying background noise)
+        beds.append("bed_drone")
     shots = scene.get("shots", [])
     shot_list = [{"t": sh["t"], "until": shots[i + 1]["t"] if i + 1 < len(shots) else duration, "tpl": sh.get("tpl"), "target": sh.get("target"),
                   "sounds": [c["name"] for c in cues if sh["t"] <= c["t"] < (shots[i + 1]["t"] if i + 1 < len(shots) else duration)],
@@ -223,6 +224,11 @@ def mix(voice_wav, out_wav, p, voice_meta=None):
     seed = zlib.crc32(f"{p.get('salt', 0)}{p['duration']}".encode())
     for i, name in enumerate(p["beds"]):
         x = _load(_pick(name, f"{seed}{name}")["file"])
+        x = sosfilt(butter(4, 4500, fs=SR, output="sos"), x).astype(np.float32)  # beds sit soft under the voice: no hiss, no crackle spikes
+        L = min(len(x) // 4, SR // 10)  # make the loop seamless: crossfade its end into its start (a bare repeat clicks)
+        if L > 0:
+            r = np.linspace(0, 1, L, dtype=np.float32)
+            x = np.concatenate([x[:L] * r + x[-L:] * (1 - r), x[L:-L]])
         off = (seed >> (i * 3)) % max(1, len(x) - SR)  # start somewhere different in the loop each video
         x = np.roll(x, -off)
         x = np.tile(x, n // len(x) + 1)[:n]
@@ -230,7 +236,7 @@ def mix(voice_wav, out_wav, p, voice_meta=None):
         if name == "bed_drone":
             x *= 0.035 * (0.6 + 0.8 * t / p["duration"])  # tension rises through the part
         else:
-            x *= 0.05 if i == 0 else 0.03
+            x *= 0.035 if i == 0 else 0.02  # quiet room tone; foley and silence carry the fear
         bed += x
     for h in p["hums"]:
         _place(bed, audio.buzz(h["until"] - h["t"]), h["t"], h["gain"])

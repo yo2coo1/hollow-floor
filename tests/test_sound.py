@@ -15,7 +15,8 @@ scene = {"duration": 20.0, "style": {"look": "storm", "setting": "an empty parki
          "events": [{"type": "flicker", "t": 4, "until": 5}],
          "audio": [{"type": "knock", "t": 8.0}, {"type": "knock", "t": 11.6}]}
 p = sound.plan(scene, {"scare1": 12.01}, fps=24)
-assert p["surface"] == "step_concrete" and "bed_rain" in p["beds"] and p["beds"][-1] == "bed_drone", p
+assert p["surface"] == "step_concrete" and "bed_rain" in p["beds"] and "bed_drone" not in p["beds"], p  # no constant drone (owner 2026-12-09)
+assert all(h["until"] - h["t"] <= 1.0 for h in p["hums"]), p  # buzz only as a short flicker
 steps = [c["t"] for c in p["cues"] if c["name"] == "step_concrete"]
 assert steps and all(2 < t < 5 for t in steps), steps  # only while walking (path moves from 2 s to 5 s)
 assert all(abs(((t * 9 - math.pi / 2) / math.pi) - round((t * 9 - math.pi / 2) / math.pi)) < 0.01 for t in steps)  # on foot plants

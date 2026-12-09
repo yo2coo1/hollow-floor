@@ -56,7 +56,9 @@ def camera(shot, scene, t_end):
     rx, rz = fz, -fx                            # its right-hand side
     side = shot.get("side", 1)                  # 1 = camera right, -1 = left
     d = shot.get("dist", 1)                     # distance multiplier
-    out = {"t": t0, "fov": shot.get("fov", FOV[tpl])}
+    out = {"t": t0, "fov": shot.get("fov", FOV[tpl]), "tpl": tpl, "target": shot["target"]}  # tpl/target kept: the flat look frames shots in 2D from them
+    if "at" in shot:
+        out["at"] = shot["at"]
     if tpl == "wide":
         out.update(**{"from": [x + 1.6 * side * d, 2.3, z + 3.6 * d], "to": [x + 1.3 * side * d, 2.2, z + 3.0 * d], "look": [x, 1.0, z]})
     elif tpl == "push":

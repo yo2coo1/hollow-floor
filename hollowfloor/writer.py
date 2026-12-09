@@ -19,7 +19,8 @@ log = get_logger("writer")
 EXAMPLE = ROOT / "stories/0001_notes.json"
 LEARN = ROOT / "data/learning.json"
 
-RULES_TEXT = """You write for "Hollow Floor", a channel of original two-part scary stories animated in simple blocky 3D.
+RULES_TEXT = """You write for "Hollow Floor", a channel of original two-part scary stories animated as a minimal flat 2D cartoon
+(white stick-figure people, dark navy rooms seen from the front like a stage, a pitch-black monster with glowing eyes).
 Hard rules:
 - Scary means tension and implication. No gore, blood, weapons, killing, real people, real events, real brands, hate,
   self-harm, drugs, sexual content, or children (no kids, babies, schools). No copyrighted characters.
@@ -45,6 +46,12 @@ Hard rules:
   something the camera can show. Part 1 stops mid-tension on a bargain or a decision (a voice offers a deal, something
   is about to reach the door) right before the choice. Each Part 2 opens with the one-line recap, pays off, adds one
   twist, and ends on a new open question before "Follow for the next story."
+- Suspense (owner 2026-12-09: "more suspenseful, show more scary scenes and monsters even in Part 1"): every scare is
+  earned by dread first: a sound that repeats and gets closer, a rule nearly broken, a countdown, something wrong in the
+  picture before the character notices it. Let the viewer see the threat a beat before the character does.
+- SHOW the monster in Part 1, at least twice: first a glimpse (still, far away, in a doorway, behind glass, in a
+  reflection, gone on the next shot), then closer and clearer at the cliffhanger. Each Part 2 shows it again, closer still.
+  It is never explained and never gory: a tall black figure, too-long arms, glowing eyes, a wide thin smile.
 - Write the cliffhanger first, then the hook, then the middle."""
 RULES = RULES_TEXT.replace("ROLES_LIST", ", ".join(sorted(CONFIG["voice"].get("roles", {})))).replace(
     "WORDS_RANGE", f'{CONFIG["video"]["words_min"]}-{CONFIG["video"]["words_max"]}')
@@ -134,7 +141,13 @@ Favor these story types (higher weight = more): {json.dumps(w)}.
 Animatable means: one or two rooms, few characters, props like doors, notes, phones, lamps, beds, TVs, windows.
 Do NOT reuse any of these premises: {json.dumps(used[-60:])}
 The channel owner rejected earlier videos for these reasons; avoid repeating them: {json.dumps(_owner_notes(con))}"""
-    out = llm(prompt)["ideas"]
+    for tries in range(3):  # a broken JSON reply from the model is retried, not fatal for the whole run
+        try:
+            out = llm(prompt)["ideas"]; break
+        except (ValueError, KeyError) as e:
+            if tries == 2:
+                raise
+            log.warning("ideas: bad reply (%s), retrying", type(e).__name__)
     fresh = [i for i in out if not any(difflib.SequenceMatcher(None, i["premise"].lower(), u.lower()).ratio() > 0.6 for u in used)]
     return sorted(fresh, key=lambda i: i["hook"] * 1.4 + i["animatable"] + i["originality"] * 1.2 + random.random(), reverse=True)
 
@@ -162,7 +175,13 @@ Scene rules (the renderer only knows these):
 - prop types: {sorted(story.PROP_TYPES)}; shot templates: {sorted(story.SHOT_TPLS)} (each shot: {{"t", "tpl", "target", optional "at", "side", "dist", "fov", "shake"}});
   events: {sorted(story.EVENT_TYPES)}; sounds: {sorted(story.SFX_TYPES)}.
 - Times may be numbers or cues: "scare1", "scare2+0.5", "w:WORD-0.2" (WORD must be spoken EXACTLY ONCE in that part's script), "end".
-- Characters: one protagonist "me" with one signature color; shadow figures use "kind": "shadow". Rooms open toward +z;
+- Characters: one protagonist "me" with one signature color; the monster is a character with "kind": "shadow" (taller than
+  people by default) that appears and vanishes with "visible" [[t,0|1]] keys timed to the script, and gets its own shots
+  ("face" or "push" on it) at its reveals.
+- Staging for the flat camera: every shot looks at a room straight on from the front (+z) toward its back wall, like a
+  stage. Put windows, doors, TVs and the monster's spots on the back wall or beside people; people face the viewer
+  ("face" [[0, 0]]) or each other in profile (90 / -90); never put a couch, table or counter between the camera and a
+  person (at a larger z than the person). Rooms open toward +z;
   doors on walls need a matching "holes" entry in the room if anything is visible through them.
 - A part can animate a set prop by listing {{"name": <prop name>, ...}} in its "props": "path" [[t,x,y,z]], "visible" [[t,0|1]],
   door "open" [[t,degrees]], and "rock" [[t,radians]] (a chair or prop tilting back and forth; 0.05-0.2, 0 = still);
@@ -190,6 +209,30 @@ Scripts: {json.dumps(s['scripts'])}"""
     return llm(prompt, temperature=0.2)
 
 
+SHORT = re.compile(r"^(part1|part2A|part2B): (\d+) words \(need")
+
+
+def _lengthen(s, llm):
+    """Models keep writing parts too short. A second, narrow pass grows only the short scripts to the target length,
+    keeping every tag and cue word; nothing else in the story changes."""
+    lo, hi = CONFIG["video"]["words_min"], CONFIG["video"]["words_max"]
+    short = {m.group(1): int(m.group(2)) for p in story.check(s) if (m := SHORT.match(p))}
+    if not short:
+        return s
+    try:
+        r = llm(f"""Lengthen these scary-story scripts to {lo + 10}-{hi - 10} spoken words each (tags like [pause], [scare],
+[tense] and {{name: ...}} do not count). Keep every existing sentence, tag and word, in order; add new short present-tense
+sentences of dread and detail (sounds, what is seen, the monster almost in view) between them, with a [pause] at least every 20 words. Add no new words that
+appear in the other parts' cue words. Return JSON {{"scripts": {{key: text}}}} with only these keys.
+{json.dumps({k: s["scripts"][k] for k in short})}""", temperature=0.6)
+        for k, v in (r.get("scripts") or {}).items():
+            if k in short and isinstance(v, str):
+                s["scripts"][k] = v
+    except Exception as e:  # the lengthen pass is a help, never a new way to fail
+        log.warning("lengthen pass failed: %s", e)
+    return s
+
+
 def write_one(con, llm=_llm, min_score=7):
     """Returns a saved story id, trying ideas in order until one passes every gate (each idea gets one rewrite)."""
     for idea in ideas(con, llm)[:5]:
@@ -201,6 +244,7 @@ def write_one(con, llm=_llm, min_score=7):
                 problems = [f"invalid JSON or API error: {e}"]
                 continue
             try:
+                s = _lengthen(s, llm)
                 problems = story.all_problems(s, con)
             except Exception as e:  # a malformed answer (missing "parts", a choice without "B"...) is just a failed attempt
                 problems = [f"the JSON did not match the example's structure ({type(e).__name__}: {e}); copy its structure exactly"]

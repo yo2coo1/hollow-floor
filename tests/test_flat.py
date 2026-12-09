@@ -11,4 +11,6 @@ s["parts"]["part1"].setdefault("events", []).append(ok)
 assert not [p for p in story.scene_problems(s) if "card" in p]
 s["parts"]["part1"]["events"].append(bad)
 assert [p for p in story.scene_problems(s) if "card" in p]
+s["parts"]["part1"]["characters"] = [c for c in s["parts"]["part1"]["characters"] if c.get("kind") != "shadow"]
+assert [p for p in story.scene_problems(s) if "monster" in p]  # Part 1 must show the monster
 print("flat self-check: OK")

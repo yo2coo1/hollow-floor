@@ -45,16 +45,15 @@ function grimeMap() {
   return grime;
 }
 const mats = new Map();
-// spec.look = 'flat': minimal 2D cartoon look (cel shading in 3 flat bands, no grime, white stick-figure people)
-let FLAT = false, ramp = null;
+// spec.look = 'flat': minimal 2D cartoon look (flat navy colours with soft light glows, no grime, white stick-figure people)
+let FLAT = false;
 const NIGHT = new THREE.Color('#1a2140');
-const toonRamp = () => ramp || (ramp = Object.assign(new THREE.DataTexture(new Uint8Array([110, 185, 255]), 3, 1, THREE.RedFormat),
-  { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, needsUpdate: true }));
 function mat(color, opts = {}) {
   const key = (FLAT ? 'flat' : '') + color + JSON.stringify(opts);
   const { roughness, metalness, ...rest } = opts;
   // flat: every set colour is pulled toward one navy night palette (the reference reels never go pale or washed out)
-  if (!mats.has(key)) mats.set(key, FLAT ? new THREE.MeshToonMaterial({ color: new THREE.Color(color).lerp(NIGHT, 0.5), gradientMap: toonRamp(), ...rest })
+  const night = () => new THREE.Color(color).lerp(NIGHT, 0.5);
+  if (!mats.has(key)) mats.set(key, FLAT ? new THREE.MeshLambertMaterial({ color: night(), emissive: night().multiplyScalar(0.45), ...rest })  // a little self-light: flat shapes, never black blobs
     : new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, flatShading: true, map: grimeMap(), ...opts }));
   return mats.get(key);
 }
@@ -97,8 +96,9 @@ export function character({ color = '#3b82f6', skin = '#d8b48c', pants = '#2b2b3
 
 // Flat look: a white stick figure (round head, dot eyes, thin limbs) with a thin ink outline and one signature colour (cap or hair + scarf).
 // Same joints as character(), so every pose and walk works unchanged. Shadow figures are black sticks with glowing eyes.
-export function stick({ color = '#3b82f6', kind = 'person', eyeColor = '#ff2020', scale = 1, hair } = {}) {
+export function stick({ color = '#3b82f6', kind = 'person', eyeColor = '#ff2020', scale, hair, grin = true } = {}) {
   const g = new THREE.Group(), shadow = kind === 'shadow';
+  scale ??= shadow ? 1.3 : 1;  // the monster towers over people unless the story sizes it
   const fill = new THREE.MeshBasicMaterial({ color: shadow ? '#04050a' : '#eef1f7' });
   const ink = new THREE.MeshBasicMaterial({ color: shadow ? '#000' : '#151a2b', side: THREE.BackSide });
   const tone = (c) => new THREE.MeshBasicMaterial({ color: c });
@@ -108,15 +108,22 @@ export function stick({ color = '#3b82f6', kind = 'person', eyeColor = '#ff2020'
   const legs = [limb(0.032, 0.4, -0.05, 0.86), limb(0.032, 0.4, 0.05, 0.86)];
   const shins = legs.map(l => { const k = at(new THREE.Group(), 0, -0.42, 0); k.add(at(capsule(0.032, 0.4), 0, -0.2, 0)); l.add(k); return k; });  // knees, so sitting bends
   g.add(at(capsule(0.04, 0.5), 0, 1.15, 0));
-  const arms = [limb(0.028, 0.6, -0.06, 1.36), limb(0.028, 0.6, 0.06, 1.36)];
+  const arms = shadow ? [limb(0.024, 0.95, -0.06, 1.36), limb(0.024, 0.95, 0.06, 1.36)]  // monster: arms hang past the knees
+    : [limb(0.028, 0.6, -0.06, 1.36), limb(0.028, 0.6, 0.06, 1.36)];
   const head = at(new THREE.Group(), 0, 1.66, 0), R = 0.2;  // head centred where the camera director aims face shots
   head.add(ball(R));
   const dark = tone(shadow ? eyeColor : '#141826');
   const eyes = [-0.075, 0.075].map(x => at(new THREE.Mesh(new THREE.SphereGeometry(shadow ? 0.03 : 0.024, 10, 6), dark), x, 0.03, R - 0.012));
   head.add(...eyes);
   if (shadow) {
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot(), color: eyeColor, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-    halo.scale.set(0.45, 0.22, 1); halo.position.set(0, 0.03, R + 0.05); head.add(halo);
+    head.scale.set(0.92, 1.22, 0.92);  // a long, oval head
+    eyes.forEach(e => e.scale.setScalar(1.4));
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot(), color: eyeColor, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    halo.scale.set(0.55, 0.26, 1); halo.position.set(0, 0.03, R + 0.05); head.add(halo);
+    if (grin) {  // a thin, too-wide white smile
+      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.011, 6, 24, Math.PI * 0.8), new THREE.MeshBasicMaterial({ color: '#f4f1e8' }));
+      smile.rotation.z = Math.PI * 1.1; smile.position.set(0, -0.02, R - 0.025); head.add(smile);
+    }
   }
   const mouth = at(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.014, 0.01), dark), 0, -0.075, R - 0.01);
   if (!shadow) {
@@ -126,7 +133,6 @@ export function stick({ color = '#3b82f6', kind = 'person', eyeColor = '#ff2020'
     if (long) {
       const h = new THREE.Mesh(new THREE.SphereGeometry(R + 0.025, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), tone(new THREE.Color(color).multiplyScalar(0.5)));
       h.rotation.x = -1.0; head.add(h);  // tipped back: hair frames the face from above and behind
-      const back = new THREE.Mesh(new THREE.CapsuleGeometry(R * 0.85, 0.16, 4, 12), h.material); back.position.set(0, -0.12, -0.1); head.add(back);
       const scarf = at(new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.03, 6, 14), tone(color)), 0, 1.42, 0); scarf.rotation.x = Math.PI / 2; g.add(scarf);
     } else {
       const cap = new THREE.Mesh(new THREE.SphereGeometry(R + 0.02, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.45), tone(color));
@@ -136,7 +142,7 @@ export function stick({ color = '#3b82f6', kind = 'person', eyeColor = '#ff2020'
   }
   g.add(head);
   g.scale.setScalar(scale);
-  return { group: g, legs, arms, head, eyes, mouth, shadow, shins };
+  return { group: g, legs, arms, head, eyes, mouth, shadow, shins, flat: true };
 }
 
 // spec: { path: [[t,x,z],...], face: [[t,deg],...], pose: [[t,'idle'|'walk'|'panic'|'still'|'point'|'sit'],...], look: [[t,yawDeg,pitchDeg]], visible: [[t,0|1]] }
@@ -153,6 +159,10 @@ function animateCharacter(c, spec, t) {
     if (a[1] !== b[1] || a[2] !== b[2]) yaw = Math.atan2(b[1] - a[1], b[2] - a[2]);
   }
   c.group.rotation.y = face ? THREE.MathUtils.degToRad(face[0]) : yaw;
+  if (c.flat) {  // a flat drawing shows faces: a back-facing turn is mirrored to the front (180 -> 0, 135 -> 45; profiles stay)
+    const r = Math.atan2(Math.sin(c.group.rotation.y), Math.cos(c.group.rotation.y));
+    if (Math.abs(r) > Math.PI / 2) c.group.rotation.y = Math.sign(r) * (Math.PI - Math.abs(r));
+  }
   const pose = step(spec.pose, t) || (speed > 0.05 ? 'walk' : 'idle');
   const sw = pose === 'walk' ? Math.sin(t * 9) * 0.6 : 0;
   c.legs[0].rotation.x = sw; c.legs[1].rotation.x = -sw;
@@ -404,6 +414,7 @@ export function buildScene(spec) {
   scene.background = fogColor.clone();
   scene.fog = new THREE.FogExp2(fogColor.clone(), spec.fog?.density ?? 0.08);
   const rig = lightRig(scene, spec.lights || {});
+  if (FLAT) { rig.base.ambient *= 3; rig.base.moon *= 1.5; }  // flat drawings stay readable: navy shapes, never black blobs
   const boxes = roomBoxes(spec), rb = boxes.reduce((a, b) => a.union(b), new THREE.Box3());
   const me = (spec.characters || [])[0], mp = me?.path?.[0] ? new THREE.Vector3(me.path[0][1], 1, me.path[0][2]) : null;
   const main = (mp && roomOf(boxes, mp)) || boxes[0];  // the room the main character starts in
@@ -480,7 +491,7 @@ export function buildScene(spec) {
       tmp.copy(b.color).lerp(red, r);
       if (b.glass) { b.glass.material.color.copy(tmp); b.glass.material.emissive.copy(tmp); b.glass.material.emissiveIntensity = 2 * f; }
     }
-    scene.fog.color.copy(fogColor).lerp(redFog, r); scene.background.copy(scene.fog.color);
+    scene.background.copy(fogColor).lerp(redFog, r); if (scene.fog) scene.fog.color.copy(scene.background);
     for (const { made, spec: s } of items) {
       made.update?.(t, s);
       const p = kf(s.path, t);  // any prop can move: [[t, x, y, z], ...]
@@ -500,7 +511,16 @@ export function buildScene(spec) {
     }
     dust.attributes.position.needsUpdate = true;
   }
-  return { scene, update };
+  if (FLAT) scene.fog = null;  // the flat camera sits far back; colours stay clean
+  // where(name): a character's or named prop's current position (after update), for the flat 2D camera
+  const where = (name) => {
+    const ch = chars.find(x => x.spec.id === name);
+    if (ch) return { x: ch.c.group.position.x, y: ch.c.group.position.y + 1.66 * (ch.spec.scale || 1), z: ch.c.group.position.z, person: true, h: 1.9 * (ch.spec.scale || 1) };
+    const it = items.find(x => x.spec.name === name);
+    if (it) { const p = it.made.group.position; return { x: p.x, y: p.y + (it.spec.look_h ?? 1.0), z: p.z }; }
+    return null;
+  };
+  return { scene, update, where, rooms: spec.rooms || [spec.room || {}] };
 }
 
 // ---------- camera ----------
@@ -516,6 +536,43 @@ export function cameraAt(cam, shots, t, duration) {
   cam.position.set(P[0] + (noise(t * 13) - 0.5) * sh, P[1] + (noise(t * 17 + 3) - 0.5) * sh, P[2]);
   cam.lookAt(L[0] + (noise(t * 11 + 9) - 0.5) * sh * 0.5, L[1], L[2]);
   cam.fov = s.fov || 50; cam.updateProjectionMatrix();
+  return i;
+}
+
+// Flat look camera: an orthographic, front-on view (a flat drawing, no perspective), slightly tilted down so the floor shows as a band.
+// Each shot is framed by its template (how much of the frame height it fills), centred on its target, kept inside its room,
+// with a slow push. No handheld shake (owner 2026-12-09).
+const FRAME = { wide: [6.4, 6.0], push: [4.6, 3.2], face: [2.7, 2.45], low: [3.6, 3.3], insert: [2.3, 2.1], pov: [3.4, 3.1], ots: [3.4, 3.1], peephole: [2.8, 2.6] };
+export function flatCamera(cam, spec, built, t) {
+  const shots = spec.shots; let i = 0;
+  for (let k = 0; k < shots.length; k++) if (t >= shots[k].t) i = k;
+  const s = shots[i], end = shots[i + 1]?.t ?? spec.duration, k = ease(clamp01((t - s.t) / Math.max(0.001, end - s.t)));
+  const tgt = built.where((s.tpl === 'pov' || s.tpl === 'ots') && s.at ? s.at : s.target);
+  let cx, cy, cz, h;
+  if (tgt && s.tpl) {
+    const [h0, h1] = FRAME[s.tpl] || [3.4, 3.1];
+    h = lerp(h0, h1, k) * (s.dist || 1);
+    cx = tgt.x; cz = tgt.z;
+    cy = s.tpl === 'wide' ? 1.35 : tgt.person && s.tpl === 'face' ? tgt.y - 0.1 * h : tgt.person ? tgt.y - 0.3 * h : tgt.y;
+  } else {  // a hand-placed shot: frame what it looks at, as big as its lens would show it
+    const L = s.lookTo ? s.look.map((v, j) => lerp(v, s.lookTo[j], k)) : s.look;
+    const P = s.to ? s.from.map((v, j) => lerp(v, s.to[j], k)) : s.from;
+    h = Math.max(1.2, 2 * Math.hypot(P[0] - L[0], P[1] - L[1], P[2] - L[2]) * Math.tan((s.fov || 50) * Math.PI / 360));
+    [cx, cy, cz] = L;
+  }
+  const hw = h * cam.aspect / 2;
+  const room = built.rooms.find(r => Math.abs(cx - (r.pos?.[0] || 0)) <= (r.w ?? 6) / 2 + 0.2 && Math.abs(cz - (r.pos?.[1] || 0)) <= (r.d ?? 8) / 2 + 0.2);
+  if (room) {  // keep the frame inside the room's back wall so the picture never shows the void beside it
+    const x0 = (room.pos?.[0] || 0) - (room.w ?? 6) / 2, x1 = x0 + (room.w ?? 6);
+    cx = x1 - x0 > 2 * hw ? Math.min(Math.max(cx, x0 + hw), x1 - hw) : (x0 + x1) / 2;
+    cz = Math.max(cz, (room.pos?.[1] || 0) - (room.d ?? 8) / 2 + 0.6);
+  }
+  cy = Math.max(cy, h * 0.32);  // never frame far below the floor
+  const D = 30, tilt = 0.14;
+  cam.left = -hw; cam.right = hw; cam.top = h / 2; cam.bottom = -h / 2;
+  cam.near = D - 3.5; cam.far = D + 40;  // things more than 3.5 m in front of the subject are cut away (front walls, other rooms)
+  cam.position.set(cx, cy + D * Math.sin(tilt), cz + D * Math.cos(tilt));
+  cam.lookAt(cx, cy, cz); cam.updateProjectionMatrix();
   return i;
 }
 

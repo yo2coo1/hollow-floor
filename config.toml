@@ -122,4 +122,5 @@ shutter = 0.5      # 180-degree film shutter
 cold_open = 0.9    # s of flash-forward to a scare before the story starts (strong first second); 0 = off
 
 [sound]
+drone = false   # owner 2026-12-09: no constant drone bed (it was the annoying background noise)
 engine = "v3"   # v3 = Earshot library in sfx/, foley on foot plants, risers, planned silence and layered hits on scares; "v2" = the old numpy-only mix

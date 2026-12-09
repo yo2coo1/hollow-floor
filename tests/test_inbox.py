@@ -7,7 +7,8 @@ from hollowfloor import db, pipeline
 root = Path(tempfile.mkdtemp())
 (root / "stories" / "inbox").mkdir(parents=True)
 good = json.loads(Path("stories/0011_guestbook.json").read_text(encoding="utf-8"))
-shutil.copy("stories/0011_guestbook.json", root / "stories" / "inbox" / "a.json")
+good["parts"]["part1"]["characters"].append({"id": "it", "kind": "shadow", "path": [[0, 0, -2]], "visible": [[0, 0]]})  # new stories must show the monster in Part 1
+(root / "stories" / "inbox" / "a.json").write_text(json.dumps(good), encoding="utf-8")
 bad = dict(good, premise="A different premise entirely so the originality gate passes.", scripts=dict(good["scripts"], part1="Too short."))
 (root / "stories" / "inbox" / "b.json").write_text(json.dumps(bad), encoding="utf-8")
 con = db.connect(":memory:")

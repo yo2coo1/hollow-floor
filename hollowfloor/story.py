@@ -225,6 +225,8 @@ def scene_problems(story):
                 p.append(f"{key}: a shot needs either tpl+target or from+look")
         if key == "part1" and not sc.get("choiceCard"):
             p.append("part1: needs a choiceCard (the viewer vote)")
+        if key == "part1" and not any(c.get("kind") == "shadow" for c in sc.get("characters", [])):
+            p.append('part1: the monster must be seen in Part 1 (a character with "kind": "shadow"; owner 2026-12-09)')
         if key != "part1" and not sc.get("endCard"):
             p.append(f"{key}: needs an endCard")
     return p

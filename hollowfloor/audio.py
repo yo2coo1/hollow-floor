@@ -79,7 +79,7 @@ def hit(seed=2):
 def buzz(seconds=1.0, seed=3):
     """Fluorescent flicker buzz: 120 Hz hum gated randomly."""
     n = int(seconds * SR); t = np.arange(n) / SR; r = _rng(seed)
-    hum = np.sign(np.sin(2 * np.pi * 120 * t)) * 0.3 + np.sin(2 * np.pi * 240 * t) * 0.2
+    hum = np.sin(2 * np.pi * 120 * t) * 0.3 + np.sin(2 * np.pi * 240 * t) * 0.12  # sine, not square: a soft hum instead of a harsh rasp
     gate = np.repeat(r.random(n // 600 + 1) > 0.4, 600)[:n]
     return (_lowpass((hum * gate).astype(np.float32), 1500) * 0.5).astype(np.float32)
 
