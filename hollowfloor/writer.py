@@ -26,8 +26,8 @@ Hard rules:
   Must not resemble known creepypasta (Slender Man, smile dog, "humans can lick too", backrooms, etc.).
 - One location (a few connected rooms max), one protagonist told in first person ("I"), one central question.
 - Part 1 ends at a real decision with two choices, each a single word (e.g. OPEN / HIDE). Both Part 2 branches are written
-  now: each opens with a one-line recap thought of where things stand and the choice taken ("Okay. The chair asked me to
-  sit. So I'm sitting."), and pays off with a twist. Part 1 says both choice words
+  now: each opens with a one-line recap thought of where things stand and the choice taken, saying the choice word in
+  its first sentence ("Okay. The chair asked me to sit. So I SIT."), and pays off with a twist. Part 1 says both choice words
   and asks viewers to comment one. Part 2 ends with "Follow for the next story."
 - Each script is WORDS_RANGE spoken words (each part runs a little over one minute). Short sentences. Commas and "..." for pauses. Avoid long or hard-to-say words
   (nothing over 12 letters) and names. Mark beats with [pause] (0.6 s silence) and [scare] (silence + scare hit); a beat
@@ -168,6 +168,64 @@ LENGTH (the most common reason stories are rejected): each of scripts.part1, scr
 words, and add sentences until it is long enough. Under {lo} words is rejected.{fix}"""
 
 
+def _add_beats(raw, most=22):
+    """Puts a [pause] at a sentence end once ~22 words have gone by without a beat (the gate allows 30)."""
+    out, since = [], 0
+    for sent in re.split(r"(?<=[.?!])\s+", raw.strip()):
+        n = len(story.words(sent))
+        inside = "".join(out).count("{") > "".join(out).count("}")  # never split a dialogue tag
+        if since and since + n > most and not inside and not re.match(r"\[(pause|scare)\]", sent):
+            out.append("[pause] "); since = 0
+        out.append(sent + " ")
+        beats = re.split(r"\[(?:pause|scare)\]", sent)
+        since = len(story.words(beats[-1])) if len(beats) > 1 else since + n
+    return "".join(out).strip()
+
+
+def _repair(s, llm, con=None):
+    """Gemini can't count words (parts land at 150-175 when 185+ is needed) and whole-story rewrites break other parts.
+    Fix each part on its own: show it only that part's failed checks and its exact word count, keep a fix only if it is
+    better. Beats are added by code."""
+    lo, hi = CONFIG["video"]["words_min"], CONFIG["video"]["words_max"]
+    mid = (lo + hi) // 2 + 5
+    cues = sorted(set(re.findall(r"w:([A-Za-z']+)", json.dumps(s.get("parts", {})))))
+    labels = [s["choices"][k]["label"] for k in ("A", "B")]
+
+    def judge(name):
+        mine = [p for p in story.all_problems(s, con) if p.split(":")[0].split()[0] == name]
+        n = len(story.words(s["scripts"][name]))
+        return mine, (len(mine), max(lo - n, n - hi, 0))
+
+    for name in ("part1", "part2A", "part2B"):
+        s["scripts"][name] = _add_beats(s["scripts"][name])
+        mine, best = judge(name)
+        for _ in range(3):
+            if not mine:
+                break
+            raw = s["scripts"][name]
+            n = len(story.words(raw))
+            size = (f"add about {mid - n} words of build-up, sensory detail and live thoughts in the middle" if n < lo else
+                    f"cut about {n - mid} words" if n > hi else "keep the length")
+            out = llm(f"""{RULES}
+
+Fix this one script ({name}) so it passes these checks:
+{chr(10).join('- ' + p for p in mine)}
+It is {n} spoken words now (not counting [pause], [scare] or mood marks); it must be {lo}-{hi}, so {size}.
+Keep the story and the tag style ([pause], [scare], mood marks, {{role: words}}). {"Say both choice words " + str(labels) + " as now." if name == "part1" else "Keep the opening recap."}
+These words must each be spoken exactly once: {cues}. Return JSON {{"text": "the whole fixed script"}}.
+Script: {raw}""", temperature=0.7)
+            new = out.get("text") if isinstance(out, dict) else None
+            if not isinstance(new, str) or not new.strip():
+                continue
+            s["scripts"][name] = _add_beats(new)
+            got, score_ = judge(name)
+            if score_ < best:
+                mine, best = got, score_
+            else:
+                s["scripts"][name] = raw
+    return s
+
+
 def score(s, llm=_llm):
     """Section 6.5: second-pass review for hook, clarity, pacing and safety (1-10)."""
     prompt = f"""You are a strict editor for a scary-story shorts channel. Score this story 1-10 on hook, clarity, pacing,
@@ -182,7 +240,7 @@ def write_one(con, llm=_llm, min_score=7):
         problems = None
         for attempt in range(3):
             try:
-                s = llm(_write_prompt(idea, problems), temperature=0.8)
+                s = _repair(llm(_write_prompt(idea, problems), temperature=0.8), llm, con)
             except Exception as e:
                 problems = [f"invalid JSON or API error: {e}"]
                 continue

@@ -6,9 +6,13 @@ from hollowfloor import db, story, writer
 story.recent_stories = lambda *a, **k: []  # isolate from the real stories/ folder (the variety gate would compare against them)
 
 base = json.load(open("stories/0011_guestbook.json", encoding="utf-8"))
-calls = {"write": 0}
+calls = {"write": 0, "lengthen": 0}
 
 def fake(prompt, temperature=0.9):
+    if "the whole fixed script" in prompt:  # the repair pass fixes only the failing part
+        calls["lengthen"] += 1
+        part = next(k for k in ("part1", "part2A", "part2B") if f"script ({k})" in prompt)
+        return {"text": base["scripts"][part]}
     if '"ideas"' in prompt:
         return {"ideas": [{"premise": "A motel ice machine fills every bucket with someone else's room key", "story_type": "night shifts",
                            "cliffhanger": "x", "choice_a": "OPEN", "choice_b": "HIDE", "hook": 9, "animatable": 8, "originality": 8}]}
@@ -18,8 +22,10 @@ def fake(prompt, temperature=0.9):
     s = copy.deepcopy(base)
     s["premise"] = "A motel ice machine fills every bucket with someone else's room key, and tonight it gives me my own."
     s["slug"] = "ice_machine"
-    if calls["write"] == 1:             # first draft breaks a gate: too short, must be rewritten
+    if calls["write"] == 1:  # first draft: script faults (repaired part by part) and a too-long title (needs a rewrite)
         s["scripts"]["part1"] = "Too short. [scare]"
+        s["scripts"]["part2A"] += " {alien: Hello.}"
+        s["titles"]["part1"] = "x" * 70 + " (Part 1)"
     else:
         assert "previous attempt had these problems" in prompt  # the rewrite sees the gate failures
     return s
@@ -28,7 +34,21 @@ con = db.connect(":memory:")
 writer.ROOT = Path(tempfile.mkdtemp())  # don't write into the real stories/ folder
 (writer.ROOT / "stories").mkdir()
 sid, path = writer.write_one(con, llm=fake)
-assert calls["write"] == 2 and path.exists()
+assert calls["write"] == 2 and calls["lengthen"] == 2 and path.exists()
+
+# beats: a 40-word stretch gets a [pause] at a sentence end, never inside a dialogue tag
+long = " ".join(["One two three four five six seven eight nine ten."] * 4) + " {mom: Come here. Now.} Done."
+fixed = writer._add_beats(long)
+assert "[pause]" in fixed and max(len(g.split()) for g in story.TAG.split(story.plain(fixed))[::2]) <= 30
+assert "{mom: Come here. Now.}" in fixed
+
+# recap gate: a live recap naming the choice passes; one that never names it fails
+s = copy.deepcopy(base)
+lab = s["choices"]["A"]["label"]
+s["scripts"]["part2A"] = f"Okay. I chose to {lab.lower()}. " + s["scripts"]["part2A"].split(".", 1)[1]
+assert not [p for p in story.check(s) if p.startswith("part2A: must open")]
+s["scripts"]["part2A"] = "Okay. Here we go. " + s["scripts"]["part2A"].split(".", 2)[2].replace(lab.lower(), "x").replace(lab, "x")
+assert [p for p in story.check(s) if p.startswith("part2A: must open")]
 assert con.execute("SELECT status FROM stories WHERE id=?", (sid,)).fetchone()[0] == "scripted"
 assert con.execute("SELECT COUNT(*) FROM scripts WHERE story_id=?", (sid,)).fetchone()[0] == 3
 print("writer self-check: OK")

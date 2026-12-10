@@ -72,11 +72,16 @@ def check(story, con=None):
             p.append(f"{name}: content gate words {hit}")
     first = TAG.split(plain(parts["part1"]))[0].split(".")[0]
     if not re.search(r"\?|every (night|morning|day|time)|someone|something|never|don't|shouldn't|wasn't|nobody|no one|wrong|again|one more|keeps|appear", first.lower()):
-        p.append("part1: first sentence doesn't open a question or threat")
-    for b in ("part2A", "part2B"):
-        if not plain(parts[b]).lower().startswith(("last time", "previously", "yesterday")):
-            p.append(f"{b}: must open with a one-line recap")
+        p.append("part1: first sentence doesn't open a question or threat (end it with '?' or use a word like "
+                 "'someone', 'something', 'never', 'wrong', 'again', 'nobody', 'keeps')")
     a, b2 = story["choices"]["A"]["label"], story["choices"]["B"]["label"]
+    for b, lab in (("part2A", a), ("part2B", b2)):
+        # the writer is told to recap live ("Okay. The chair asked me to sit. So I'm sitting."), so a recap is the choice
+        # taken named in the opening words; the old "Last time..." openings still count
+        start = plain(parts[b]).lower()
+        if not (start.startswith(("last time", "previously", "yesterday"))
+                or re.search(rf"\b{re.escape(lab.lower())}", " ".join(start.split()[:30]))):
+            p.append(f"{b}: must open with a one-line recap that names the choice taken ('{lab}')")
     for lab in (a, b2):
         if not re.fullmatch(r"[A-Za-z]{2,10}", lab):
             p.append(f"choice label '{lab}' must be one short word")
