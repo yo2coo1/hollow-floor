@@ -44,7 +44,7 @@ def _call(prompt, refs=()):
     for model in CFG.get("models", ["gemini-3.1-flash-lite-image"]):
         for attempt in range(3):
             req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                                         data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": secret("LLM_API_KEY") or ""})
+                                         data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": secret("ART_API_KEY") or secret("LLM_API_KEY") or ""})
             try:
                 r = json.load(urllib.request.urlopen(req, timeout=180))
                 for p in r["candidates"][0]["content"]["parts"]:
