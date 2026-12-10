@@ -1,6 +1,6 @@
 """Pictures for the illustrated look: one detailed 2D still per narrated beat, drawn by an image model.
 
-Owner 2026-12-10: AI images, cheapest model, hard cap per month (config [art] month_cap, default $40); every paid call is
+Owner 2026-12-10: AI images, cheapest model, hard cap per month (config [art] month_cap, $20 since 2026-12-10); every paid call is
 counted in the kv table before the next one is allowed. Pictures are cached in the private data repo (stories/art/<slug>/),
 so a re-render never pays twice. Each story first gets a character sheet; every later picture is drawn with it as a
 reference, so the same faces come back in every shot.

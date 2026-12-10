@@ -126,9 +126,9 @@ beds = false    # owner 2026-12-10: near silence; only the voice, matching effec
 drone = false   # owner 2026-12-09: no constant drone bed (it was the annoying background noise)
 engine = "v3"   # v3 = Earshot library in sfx/, foley on foot plants, risers, planned silence and layered hits on scares; "v2" = the old numpy-only mix
 
-# Owner 2026-12-10: illustrated look, pictures by the cheapest image model; approved spend $0.0336/picture, hard cap $40/month
+# Owner 2026-12-10: illustrated look, pictures by the cheapest image model; approved spend $0.0336/picture, hard cap $20/month (owner 2026-12-10)
 [art]
 models = ["gemini-3.1-flash-lite-image", "gemini-2.5-flash-image"]
 price = 0.0336
-month_cap = 40.0
+month_cap = 20.0
 style = "Vertical 9:16 frame from a polished 2D animated horror short for social media. Clean dark outlines, soft cel shading, rich background detail, moody cinematic lighting, deep shadows with one warm light source, muted teal and amber palette. Stylized cartoon people with simple expressive faces. No text, no letters, no captions, no watermark, no fine stripes or blinds."
