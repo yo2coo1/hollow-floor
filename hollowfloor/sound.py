@@ -175,9 +175,12 @@ def plan(scene, markers, fps=24, salt=0):
     # drop cues that land inside a planned silence (except the hits that end it)
     cues = [c for c in cues if c.get("hit") or c.get("ends_at_sync") or not any(a <= c["t"] < b for a, b in silences)]
     look = (style.get("look") or "moonlit")
-    beds = list(BEDS.get(look, ["bed_room"]))
-    if re.search(r"rain|storm", style.get("setting", ""), re.I) and "bed_rain" not in beds:
+    use_beds = CONFIG.get("sound", {}).get("beds", True)
+    beds = list(BEDS.get(look, ["bed_room"])) if use_beds else []
+    if use_beds and re.search(r"rain|storm", style.get("setting", ""), re.I) and "bed_rain" not in beds:
         beds.append("bed_rain")
+    if not use_beds and markers.get("end") and duration - markers["end"] > 0.5:  # near silence: the hold after the last word is meant
+        silences.append([round(markers["end"] - 0.6, 3), duration])  # "end" includes the 0.4 s pad after the last word
     if CONFIG.get("sound", {}).get("drone", False):  # owner 2026-12-09: no constant drone under the story (it was the annoying background noise)
         beds.append("bed_drone")
     shots = scene.get("shots", [])
@@ -210,6 +213,20 @@ def _envelope(v, win=0.05, release=0.35):
     return out
 
 
+def _soft_edges(v, quiet=1e-3, gap=0.03, ramp=0.006):
+    """Each voice line starts and ends on a short fade: a clip that begins mid-wave clicks, and with no ambience under
+    the voice (owner 2026-12-10) nothing hides it."""
+    loud = np.abs(v) > quiet
+    edges = np.flatnonzero(np.diff(loud.astype(np.int8)))
+    r = int(ramp * SR); g = int(gap * SR); out = v.copy()
+    for e in edges:
+        if loud[e + 1] and not loud[max(0, e - g):e + 1].any():  # a start after a gap
+            k = min(r, len(v) - e - 1); out[e + 1:e + 1 + k] *= np.linspace(0, 1, k, dtype=np.float32)
+        elif loud[e] and not loud[e + 1:e + 1 + g].any():  # an end before a gap
+            k = min(r, e + 1); out[e + 1 - k:e + 1] *= np.linspace(1, 0, k, dtype=np.float32)
+    return out
+
+
 def mix(voice_wav, out_wav, p, voice_meta=None):
     voice, sr = sf.read(voice_wav, dtype="float32")
     assert sr == SR, sr
@@ -217,6 +234,7 @@ def mix(voice_wav, out_wav, p, voice_meta=None):
         voice = voice.mean(axis=1)
     n = int(p["duration"] * SR)
     v = np.zeros(n, np.float32); v[:min(n, len(voice))] = voice[:n]
+    v = _soft_edges(v)
     t = np.arange(n) / SR
     duck = _envelope(v)
 

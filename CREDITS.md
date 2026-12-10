@@ -14,3 +14,8 @@ Each render also writes `mix.sources.json` next to it, naming the exact sounds i
 | Openverse / Freesound recordings | None used yet. Rule: CC0 only, logged here with the Freesound URL before use | CC0 |
 
 No music, voices, footage or scripts from other channels are used.
+
+## Illustrated pictures (from 2026-12)
+Story pictures are generated for this channel by Google's Gemini image model (gemini-3.1-flash-lite-image) from our own
+prompts. They are our own generated output (no third-party artwork, characters or styles are referenced) and are kept in
+the private data repo, not here.

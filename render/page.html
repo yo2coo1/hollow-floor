@@ -5,8 +5,9 @@
 <script type="module">
 import * as THREE from 'three';
 import { buildScene, cameraAt, flatCamera, drawOverlay } from '/render/lib.js';
+import { loadPics, drawPix } from '/render/pix.js';
 
-let R, out, ctx, built, cam, spec, fx, acc;
+let R, out, ctx, built, cam, spec, fx, acc, imgs;
 
 // Film look, applied to the finished (tone-mapped) frame: contrast curve, cool shadows / warm highlights, lens fringing at the edges,
 // vignette and grain. Grain is seeded by t so every frame still renders identically in any order.
@@ -31,7 +32,11 @@ const draw = (t) => fx ? fx.render(t) : R.render(built.scene, cam);
 const aim = (t) => spec.look === 'flat' ? flatCamera(cam, spec, built, t) : cameraAt(cam, spec.shots, t, spec.duration);
 window.HF = {
   load(s, W, H) {
-    spec = s; acc = null;
+    spec = s; acc = null; imgs = null;
+    if (spec.look === 'pix') {  // illustrated stills: no 3D at all
+      out = Object.assign(document.createElement('canvas'), { width: W, height: H }); ctx = out.getContext('2d');
+      return loadPics(spec).then(m => { imgs = m; return true; });
+    }
     // quality knobs (spec.quality): the 3D can be drawn at a lower internal size and scaled up; text stays full-size
     const q = Object.assign({ aa: true, shadows: 'pcf', scale: 1 }, spec.quality || {});
     if (spec.look === 'flat') Object.assign(q, { shadows: 'off', fx: 'off' });  // flat 2D look: clean colours, no film grain, no cast shadows
@@ -89,6 +94,7 @@ window.HF = {
     return r;
   },
   frame(t0, mode) {
+    if (imgs) { drawPix(ctx, spec, imgs, t0, out.width, out.height); drawOverlay(ctx, spec, t0, out.width, out.height, mode); return out.toDataURL('image/jpeg', 0.92).slice(23); }
     // cold open: the first moment shows the world at a later time (a flash-forward); captions/cards keep real time t0
     const co = !mode && spec.coldOpen && t0 < spec.coldOpen.len ? spec.coldOpen : null;
     const t = co ? co.at + t0 : t0;

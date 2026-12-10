@@ -42,15 +42,21 @@ def audio_checks(mp4, work, plan, m, probs):
     long = [s for s in _spans(log, "silence_start", "silence_end") if s[0] < dur - 2 and not _inside(s[0], planned, 0.2)]
     if long:
         probs.append(f"unplanned silence at {', '.join(f'{a:.1f}s' for a, _ in long)}")
-    # pops: a sample-to-sample jump far above its surroundings, away from the planned transients (cues, hits)
-    x, sr = sf.read(work / "mix.wav", dtype="float32")
-    x = x.mean(axis=1) if x.ndim > 1 else x
-    d = np.abs(np.diff(x))
-    w = int(0.05 * sr)
-    local = np.convolve(d, np.ones(w) / w, mode="same") + 1e-4
-    spikes = np.where((d > 0.08) & (d > 25 * local))[0] / sr
+    # pops: a sample-to-sample jump far above its surroundings. In the effects stem anywhere away from the planned
+    # transients (cues, hits); in the voice only where a line starts from silence (a consonant inside a word is not a
+    # click, and with no ambience bed the voice's surroundings are near zero, owner 2026-12-10)
+    def spikes(f):
+        x, sr = sf.read(work / f, dtype="float32")
+        x = x.mean(axis=1) if x.ndim > 1 else x
+        d = np.abs(np.diff(x)); w = int(0.05 * sr)
+        local = np.convolve(d, np.ones(w) / w, mode="same") + 1e-4
+        return x, sr, np.where((d > 0.08) & (d > 25 * local))[0]
     cues = [c["t"] for c in plan.get("cues", [])]
-    pops = [t for t in spikes if not any(abs(t - c) < 0.25 for c in cues)]
+    _, sr, i = spikes("stem_fx.wav")
+    pops = [k / sr for k in i if not any(abs(k / sr - c) < 0.25 for c in cues)]
+    xv, sr, i = spikes("stem_voice.wav")
+    pops += [k / sr for k in i if np.sqrt(np.mean(xv[max(0, k - int(0.008 * sr)):k] ** 2)) < 0.003]
+    pops.sort()
     m["pops"] = len(pops)
     if pops:
         probs.append(f"{len(pops)} audio pop(s), first at {pops[0]:.2f}s")

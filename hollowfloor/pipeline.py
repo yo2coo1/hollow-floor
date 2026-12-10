@@ -101,6 +101,13 @@ def render_part(con, sid, s, key):
     from . import build
     out = ROOT / "out" / f"story_{sid:04d}"
     out.mkdir(parents=True, exist_ok=True)
+    if s["parts"][key].get("pics"):  # illustrated look: draw (or reuse cached) pictures first; the month cap stops paying
+        from . import art
+        try:
+            art.for_part(con, s, key)
+        except art.Budget as e:
+            discord.alert(f"Pictures paused: {e}. Videos wait until next month or a higher [art] month_cap.")
+            raise
     # quality gate: technical check + qc (audio, picture, captions, sync); up to 3 tries, every result logged
     for attempt in range(3):
         r = build.build(story.scene_for(s, key), s["scripts"][key], str(out / f"{key}.mp4"), attempt=attempt)

@@ -147,7 +147,7 @@ def scene_for(story, key):
     """Merges the shared set with one part's scene. Part props with a set prop's name override that prop."""
     s = json.loads(json.dumps(story["set"]))
     part = json.loads(json.dumps(story["parts"][key]))
-    by_name = {p.get("name"): p for p in s["props"] if p.get("name")}
+    by_name = {p.get("name"): p for p in s.setdefault("props", []) if p.get("name")}
     for p in part.pop("props", []):
         if p.get("name") in by_name:
             by_name[p["name"]].update(p)
@@ -183,6 +183,9 @@ except FileNotFoundError:
     pass
 
 
+PIC_MOVES = {"in", "out", "left", "right", "up", "down", "hold"}
+
+
 def scene_problems(story):
     """Catches scene plans the renderer can't build (unknown props, shot targets that don't exist, bad templates)."""
     p = []
@@ -190,7 +193,8 @@ def scene_problems(story):
     for x in story["set"].get("props", []):
         if x.get("type") not in PROP_TYPES:
             p.append(f"set: unknown prop type '{x.get('type')}'")
-    if not story["set"].get("rooms"):
+    pix = all((story["parts"].get(k) or {}).get("pics") for k in ("part1", "part2A", "part2B"))  # illustrated look: pictures, no 3D set
+    if not pix and not story["set"].get("rooms"):
         p.append("set: needs at least one room")
     for key in ("part1", "part2A", "part2B"):
         sc = story["parts"].get(key)
@@ -211,6 +215,22 @@ def scene_problems(story):
         for a in sc.get("audio", []):
             if a.get("type") not in SFX_TYPES:
                 p.append(f"{key}: unknown sound '{a.get('type')}'")
+        if pix:  # one picture per narrated beat; the monster must be drawn at least twice in Part 1 (owner 2026-12-09)
+            pics = sc["pics"]
+            if pics[0].get("t") != 0:
+                p.append(f"{key}: the first picture must start at t=0")
+            for i, x in enumerate(pics):
+                if len(str(x.get("prompt", ""))) < 40:
+                    p.append(f"{key}: picture {i} needs a full prompt (what is seen, who, where, light)")
+                if x.get("move", "in") not in PIC_MOVES:
+                    p.append(f"{key}: picture {i} move must be one of {sorted(PIC_MOVES)}")
+            if key == "part1" and sum(bool(x.get("monster")) for x in pics) < 2:
+                p.append('part1: show the monster in at least two pictures ("monster": true)')
+            if key == "part1" and not sc.get("choiceCard"):
+                p.append("part1: needs a choiceCard (the viewer vote)")
+            if key != "part1" and not sc.get("endCard"):
+                p.append(f"{key}: needs an endCard")
+            continue
         shots = sc.get("shots", [])
         if not shots or shots[0].get("t") != 0:
             p.append(f"{key}: first shot must start at t=0")

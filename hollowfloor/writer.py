@@ -19,24 +19,26 @@ log = get_logger("writer")
 EXAMPLE = ROOT / "stories/0001_notes.json"
 LEARN = ROOT / "data/learning.json"
 
-RULES_TEXT = """You write for "Hollow Floor", a channel of original two-part scary stories animated as a minimal flat 2D cartoon
-(white stick-figure people, dark navy rooms seen from the front like a stage, a pitch-black monster with glowing eyes).
+RULES_TEXT = """You write for "Hollow Floor", a channel of original two-part scary stories told over detailed illustrated 2D pictures
+(one picture per sentence, so viewers can follow by ear and by eye).
+Owner 2026-12-10: confusing stories make viewers scroll away. Keep it SIMPLE and easy to follow: one place, one job or
+reason to be there, a short list of rules, one clear threat, one decision. A viewer half-watching must still get it.
+Nothing that needs explaining afterwards: no dreams, no time loops in Part 1, no "it was all..." reveals.
 Hard rules:
 - Scary means tension and implication. No gore, blood, weapons, killing, real people, real events, real brands, hate,
   self-harm, drugs, sexual content, or children (no kids, babies, schools). No copyrighted characters.
   Must not resemble known creepypasta (Slender Man, smile dog, "humans can lick too", backrooms, etc.).
-- One location (a few connected rooms max), one protagonist told in first person ("I"), one central question.
+- One location (a few connected rooms max), the viewer is the main character, told in second person ("You took the night shift nobody wanted."), one central question.
 - Part 1 ends at a real decision with two choices, each a single word (e.g. OPEN / HIDE). Both Part 2 branches are written
-  now: each opens with a one-line recap thought of where things stand and the choice taken ("Okay. The chair asked me to
-  sit. So I'm sitting."), and pays off with a twist. Part 1 says both choice words
+  now: each opens with a one-line recap starting "Last time," and the choice taken ("Last time, the radio begged you to
+  answer. So you answer."), and pays off with a twist. Part 1 says both choice words
   and asks viewers to comment one. Part 2 ends with "Follow for the next story."
 - Each script is WORDS_RANGE spoken words (each part runs a little over one minute). Short sentences. Commas and "..." for pauses. Avoid long or hard-to-say words
   (nothing over 12 letters) and names. Mark beats with [pause] (0.6 s silence) and [scare] (silence + scare hit); a beat
   at least every 25 words, at least one [scare] per part. The first sentence must open a question or threat.
-- There is NO narrator. Untagged lines are the main character thinking out loud, live, in the present tense, as it
-  happens ("Okay. Someone's at the door. Don't open it."), never retelling it afterwards ("Last night, I heard...").
-  Anything said out loud is wrapped in a voice tag so it gets its own voice and the speaker's name on screen:
-  {mom: Come downstairs.}  The main character speaking out loud is {me: Hello?}. Speakers available: ROLES_LIST.
+- Untagged lines are the narrator talking to "you", in the present tense, as it happens ("Three o'clock. A knock.
+  You don't open it."). Anything a character says out loud is wrapped in a voice tag so it gets its own voice and the
+  speaker's name on screen: {mom: Come downstairs.}  "You" speaking out loud is {me: Hello?}. Speakers: ROLES_LIST.
 - Mark how lines are delivered so the acting follows the story: [calm], [tense], [scared], [panic] or [whisper] before a
   line sets the mood until the next mark (inside a voice tag it applies to that line only: {grandma: [whisper] Stay.}).
   Build it up: calm or tense openings, scared as it gets close, panic right after a [scare], whisper when hiding.
@@ -51,8 +53,13 @@ Hard rules:
   picture before the character notices it. Let the viewer see the threat a beat before the character does.
 - SHOW the monster in Part 1, at least twice: first a glimpse (still, far away, in a doorway, behind glass, in a
   reflection, gone on the next shot), then closer and clearer at the cliffhanger. Each Part 2 shows it again, closer still.
-  It is never explained and never gory: a tall black figure, too-long arms, glowing eyes, a wide thin smile.
+  It is never explained and never gory. Design one memorable monster per story (describe it in "cast").
 - Write the cliffhanger first, then the hook, then the middle."""
+PIX_EXAMPLE = [  # format only; never a real story of the channel (the public repo holds no story data)
+    {"t": 0, "prompt": "Night, an empty laundromat under buzzing ceiling lights, rows of washers, one dryer door hanging open in the foreground.", "move": "in"},
+    {"t": "w:closing-0.2", "prompt": "a young night clerk, curly red hair, green apron, mopping between the washers, seen from the side, rain on the front window.", "move": "right"},
+    {"t": "scare1", "prompt": "Inside the dark round dryer drum: a thin grey creature with white pinhole eyes and a long smile, curled up, looking out at the viewer.", "move": "in", "cut": True, "shake": 0.5, "monster": True},
+]
 RULES = RULES_TEXT.replace("ROLES_LIST", ", ".join(sorted(CONFIG["voice"].get("roles", {})))).replace(
     "WORDS_RANGE", f'{CONFIG["video"]["words_min"]}-{CONFIG["video"]["words_max"]}')
 
@@ -172,22 +179,18 @@ The most recent stories (don't reuse a look from the last 2, the same camera + p
 setting or protagonist): {json.dumps(recent)}
 
 Scene rules (the renderer only knows these):
-- prop types: {sorted(story.PROP_TYPES)}; shot templates: {sorted(story.SHOT_TPLS)} (each shot: {{"t", "tpl", "target", optional "at", "side", "dist", "fov", "shake"}});
-  events: {sorted(story.EVENT_TYPES)}; sounds: {sorted(story.SFX_TYPES)}.
+- "set": {{}} (the pictures are the set). "cast": one line describing the main character and the monster exactly, the
+  same words every picture uses ("a tired young night-shift worker, short dark hair, grey work jacket; a very tall thin
+  pale creature with huge black eyes and a too-wide smile").
+- Each part has "pics": the pictures, in order, one per sentence or beat, a new one every 2-4 seconds (6-10 words):
+  {{"t": time, "prompt": exactly what the narration is saying at that moment, drawn as one vertical frame: who, where,
+  what they do, the light; reuse the cast words when they are in it; NO text or writing in the picture (cards show text),
+  "move": one of {sorted(story.PIC_MOVES)} (in = slow push for tension, out = reveal, left/right/up/down = pan, hold),
+  optional "focus": [x, y] 0-1 where to zoom, "cut": true for a hard cut (scares), "shake": 0.5 on a scare picture,
+  "monster": true when the monster is in it}}. Part 1 needs the monster in at least two pictures.
+  Events: {sorted(story.EVENT_TYPES)} (light effects on the picture: dim, red, flicker, flash; and cards); sounds: {sorted(story.SFX_TYPES)}.
 - Times may be numbers or cues: "scare1", "scare2+0.5", "w:WORD-0.2" (WORD must be spoken EXACTLY ONCE in that part's script), "end".
-- Characters: one protagonist "me" with one signature color; the monster is a character with "kind": "shadow" (taller than
-  people by default) that appears and vanishes with "visible" [[t,0|1]] keys timed to the script, and gets its own shots
-  ("face" or "push" on it) at its reveals.
-- Staging for the flat camera: every shot looks at a room straight on from the front (+z) toward its back wall, like a
-  stage. Put windows, doors, TVs and the monster's spots on the back wall or beside people; people face the viewer
-  ("face" [[0, 0]]) or each other in profile (90 / -90); never put a couch, table or counter between the camera and a
-  person (at a larger z than the person). Rooms open toward +z;
-  doors on walls need a matching "holes" entry in the room if anything is visible through them.
-- A part can animate a set prop by listing {{"name": <prop name>, ...}} in its "props": "path" [[t,x,y,z]], "visible" [[t,0|1]],
-  door "open" [[t,degrees]], and "rock" [[t,radians]] (a chair or prop tilting back and forth; 0.05-0.2, 0 = still);
-  a "dryer" (washer/dryer, door faces +z) takes "spin" [[t,turns per second]] (about 1 = running, 0 = stopped).
-- A new shot at least every 3-4 seconds (about every 10 words). Use "red" + "flash" events and a "hit" sound on the big scare.
-- On-screen cards (the video is a minimal 2D cartoon: one idea per sentence, one picture per idea). Use 2-4 per part, timed to
+- On-screen cards (rules, notes and messages are shown as cards, never drawn in pictures). Use 2-4 per part, timed to
   the words: {{"type": "card", "kind": "note", "t", "until", "title": "Rules for the night bus", "lines": [3 short rules], "hi": the
   rule number being read}}; {{"type": "card", "kind": "rule", "t", "until", "n": 2, "text": "Lock the door"}};
   {{"type": "card", "kind": "phone", "t", "until", "title": "Emergency alert", "lines": ["Stay indoors.", "Kill all lights."]}}.
@@ -195,6 +198,8 @@ Scene rules (the renderer only knows these):
 - Titles: under 60 characters, end with "(Part 1)" / "(Part 2)". Thumbnails: 2-4 words. 3-5 hashtags.
 Example story (format reference only; write something completely different):
 {ex}
+The example above is in the OLD 3D format: write "set": {{}}, "cast", and parts with "pics" (plus title, choiceCard or
+endCard, events, audio) instead of characters/shots/props. A Part 1 "pics" example: {json.dumps(PIX_EXAMPLE)}
 
 LENGTH (the most common reason stories are rejected): each of scripts.part1, scripts.part2A and scripts.part2B must be
 {lo}-{hi} spoken words, not counting [pause]/[scare]/mood tags. Aim for about {mid} words each: write the part, count the

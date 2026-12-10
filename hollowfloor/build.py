@@ -53,6 +53,21 @@ def snap_cuts(shots, hits, duration, lo=0.5, hi=4.0, reach=1.2):
     return missed
 
 
+NEXT_MOVE = {"in": "left", "left": "in", "right": "in", "out": "right", "hold": "in", "up": "in", "down": "in"}
+
+
+def split_long_pics(pics, duration, hi=3.8):
+    """A picture held too long goes on with a new camera move on the same picture (the eye gets a fresh beat)."""
+    pics = sorted(pics, key=lambda p: p["t"]); out = []
+    for p, end in zip(pics, [q["t"] for q in pics[1:]] + [duration]):
+        out.append(p)
+        n = int((end - p["t"]) // hi)
+        for k in range(1, n + 1):
+            t = round(p["t"] + (end - p["t"]) * k / (n + 1), 3)
+            out.append({**p, "t": t, "move": NEXT_MOVE.get(out[-1].get("move", "in"), "in"), "cut": False, "shake": 0})
+    return out
+
+
 def build(scene_path, script, out_mp4, scale=1.0, attempt=0):
     """scene_path: a scene JSON file or an already-loaded scene dict."""
     v = CONFIG["voice"]
@@ -73,7 +88,11 @@ def build(scene_path, script, out_mp4, scale=1.0, attempt=0):
     scene = resolve(raw, markers, words)
     # owner 2026-11-16: every part clears TikTok's 1-minute line; a short part holds its last frame (choice/end card) longer
     scene["duration"] = max(scene["duration"], CONFIG["video"]["min_seconds"])
-    scene = director.apply(scene)
+    if scene.get("pics"):  # illustrated look: one picture per narrated beat; the cuts are the picture changes
+        scene["look"] = "pix"; scene["pics"] = split_long_pics(scene["pics"], scene["duration"])
+        scene["shots"] = [{"t": p["t"]} for p in scene["pics"]]
+    else:
+        scene = director.apply(scene)
     sv3 = CONFIG.get("sound", {}).get("engine") == "v3"
     fps = scene.get("fps") or CONFIG.get("render", {}).get("fps", 24)
     scares = sorted(t for k, t in markers.items() if k.startswith("scare"))
@@ -96,7 +115,7 @@ def build(scene_path, script, out_mp4, scale=1.0, attempt=0):
             {"t": round(t + 0.08, 3), "text": f'{h["label"]} {n + step * (i + 1)}'} for i, t in enumerate(scares)]
     r_cfg = CONFIG.get("render", {})
     scene.setdefault("look", r_cfg.get("style", "film"))  # "flat" = minimal 2D cartoon (stick figures, HUD, karaoke captions); "film" = the 3D v1/v3 look
-    flat = scene["look"] == "flat"
+    flat = scene["look"] in ("flat", "pix")
     scene.setdefault("quality", {"aa": True, "shadows": "off" if flat else r_cfg.get("shadows", "basic"), "scale": r_cfg.get("flat_scale", 1.0) if flat else r_cfg.get("scale", 0.75)})
     scene.setdefault("fps", r_cfg.get("fps", 24))
     if r_cfg.get("blur_samples", 1) > 1 and not flat:  # flat cartoons stay crisp (and it saves 4x on moving shots)  # motion blur: subframes over a 180-degree shutter, never across a cut

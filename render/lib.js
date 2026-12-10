@@ -579,7 +579,7 @@ export function flatCamera(cam, spec, built, t) {
 // ---------- 2D overlay: title card, word-by-word captions, end card, flashes, vignette ----------
 // Safe area for Reels/TikTok/Shorts: keep text between 14% and 72% of height, 9% side margins.
 export function drawOverlay(ctx, spec, t, W, H, mode) {
-  const u = W / 1080, flat = spec.look === 'flat';
+  const u = W / 1080, flat = spec.look === 'flat' || spec.look === 'pix';
   const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.75);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(0,0,0,${flat ? 0.45 : 0.75})`);
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
