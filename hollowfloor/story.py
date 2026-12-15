@@ -207,6 +207,8 @@ def scene_problems(story):
         for a in sc.get("audio", []):
             if a.get("type") not in SFX_TYPES:
                 p.append(f"{key}: unknown sound '{a.get('type')}'")
+            if a.get("type") in ("footsteps", "buzz") and "until" not in a:
+                p.append(f"{key}: sound '{a['type']}' needs an \"until\" time (when it stops)")
         shots = sc.get("shots", [])
         if not shots or shots[0].get("t") != 0:
             p.append(f"{key}: first shot must start at t=0")

@@ -127,12 +127,12 @@ def mix(voice_wav, out_wav, duration=None, events=(), voice_meta=None):
     for e in events:
         kind, gain = e["type"], e.get("gain", 0.5)
         if kind == "footsteps":
-            times = np.arange(e["t"], e["until"], e.get("every", 0.55))
+            times = np.arange(e["t"], e.get("until", e["t"] + 1.5), e.get("every", 0.55))
             jit = _rng(int(e["t"] * 100)).uniform(-0.04, 0.04, len(times))  # humans don't walk on a metronome
             clips = [(max(0, tt + j), footstep(int(tt * 100))) for tt, j in zip(times, jit)]
             gain = e.get("gain", 0.1)  # owner feedback 2026-11-14: footsteps were too loud
         elif kind == "buzz":
-            clips = [(e["t"], buzz(e["until"] - e["t"]))]
+            clips = [(e["t"], buzz(e.get("until", e["t"] + 2.5) - e["t"]))]  # no "until": a short buzz
         else:
             clips = [(e["t"], EFFECTS[kind]())]
         for tt, c in clips:

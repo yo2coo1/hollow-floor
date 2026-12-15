@@ -61,3 +61,14 @@ assert any("uses scare9" in p for p in story.cue_problems(s))
 assert build.resolve({"t": "scare2+0.5"}, {"scare1": 10.0, "end": 60.0}, []) == {"t": 10.5}
 assert build.resolve("end", {"end": 60.0}, []) == 60.0
 print("scare cue self-check: OK")
+
+# a buzz/footsteps sound with no "until" is flagged by the gate and still mixes (short default span)
+import numpy as np, soundfile as sf
+from hollowfloor import audio
+s = copy.deepcopy(base)
+s["parts"]["part1"].setdefault("audio", []).append({"type": "buzz", "t": 1.0})
+assert any("needs an \"until\"" in p for p in story.scene_problems(s))
+tmp = Path(tempfile.mkdtemp())
+sf.write(str(tmp / "v.wav"), np.zeros(audio.SR * 5, np.float32), audio.SR)
+audio.mix(tmp / "v.wav", tmp / "m.wav", events=[{"type": "buzz", "t": 1.0}, {"type": "footsteps", "t": 2.0}])
+print("sound span self-check: OK")
