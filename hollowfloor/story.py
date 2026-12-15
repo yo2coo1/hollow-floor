@@ -144,6 +144,10 @@ def cue_problems(story):
             n = spoken.count(word.lower())
             if n != 1:
                 p.append(f"{key}: cue word '{word}' is spoken {n} times (must be exactly once)")
+        have = plain(story["scripts"][key]).count("[scare]")
+        need = max([int(x) for x in re.findall(r'"scare(\d+)', json.dumps(scene))] or [0])
+        if need > have:
+            p.append(f"{key}: the scene uses scare{need} but the script has only {have} [scare] beat(s); add one")
     return p
 
 

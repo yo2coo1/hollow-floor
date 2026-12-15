@@ -20,7 +20,9 @@ def resolve(obj, markers, words):
         if not m:
             return s
         if m.group(1):
-            base = markers[m.group(1)]
+            # a cue past the script's last [scare] (scene says scare2, script has one) lands on the last scare
+            scares = sorted((k for k in markers if k.startswith("scare")), key=lambda k: int(k[5:]))
+            base = markers.get(m.group(1), markers[scares[-1]] if scares and m.group(1) != "end" else markers.get("end"))
         else:
             hits = [w["t0"] for w in words if re.sub(r"[^\w']", "", w["w"]).lower() == m.group(2).lower()]
             if not hits:

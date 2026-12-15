@@ -52,3 +52,12 @@ assert [p for p in story.check(s) if p.startswith("part2A: must open")]
 assert con.execute("SELECT status FROM stories WHERE id=?", (sid,)).fetchone()[0] == "scripted"
 assert con.execute("SELECT COUNT(*) FROM scripts WHERE story_id=?", (sid,)).fetchone()[0] == 3
 print("writer self-check: OK")
+
+# scare cues: the gate flags a scene cue past the script's last [scare]; the build falls back to the last scare
+from hollowfloor import build
+s = copy.deepcopy(base)
+s["parts"]["part1"].setdefault("events", []).append({"t": "scare9", "type": "flash"})
+assert any("uses scare9" in p for p in story.cue_problems(s))
+assert build.resolve({"t": "scare2+0.5"}, {"scare1": 10.0, "end": 60.0}, []) == {"t": 10.5}
+assert build.resolve("end", {"end": 60.0}, []) == 60.0
+print("scare cue self-check: OK")
