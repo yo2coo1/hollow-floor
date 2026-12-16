@@ -94,7 +94,7 @@ window.HF = {
     return r;
   },
   frame(t0, mode) {
-    if (imgs) { drawPix(ctx, spec, imgs, t0, out.width, out.height); drawOverlay(ctx, spec, t0, out.width, out.height, mode); return out.toDataURL('image/jpeg', 0.92).slice(23); }
+    if (imgs) return drawPix(ctx, spec, imgs, t0, out.width, out.height).then(() => { drawOverlay(ctx, spec, t0, out.width, out.height, mode); return out.toDataURL('image/jpeg', 0.92).slice(23); });
     // cold open: the first moment shows the world at a later time (a flash-forward); captions/cards keep real time t0
     const co = !mode && spec.coldOpen && t0 < spec.coldOpen.len ? spec.coldOpen : null;
     const t = co ? co.at + t0 : t0;

@@ -16,7 +16,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
 export function validateScene(s) {
   const errs = [];
   if (!(s.duration > 0)) errs.push('duration missing');
-  if (!s.shots?.length || s.shots[0].t !== 0) errs.push('first shot must start at t=0');
+  if (s.engine !== 'pov' && (!s.shots?.length || s.shots[0].t !== 0)) errs.push('first shot must start at t=0');
+  if (s.engine === 'pov') return errs;  // one continuous take: no shot list
   const cuts = [...(s.shots || []).map(x => x.t), s.duration];
   for (let i = 1; i < cuts.length; i++) if (cuts[i] - cuts[i - 1] > 4.01) errs.push(`shot at ${cuts[i - 1]}s lasts ${(cuts[i] - cuts[i - 1]).toFixed(1)}s (>4s)`);
   return errs;
@@ -57,7 +58,7 @@ export async function render(scenePath, outPath, { scale = 1, audio = null, stil
     if (w > 0) { br = await launch(); extra.push(br); }
     const page = await br.newPage();
     page.on('pageerror', e => console.error('page error:', e.message));
-    await page.goto(`http://127.0.0.1:${srv.address().port}/render/page.html`);
+    await page.goto(`http://127.0.0.1:${srv.address().port}/render/${{ pov: 'pov/', toon: 'toon/' }[spec.engine] || ''}page.html`);
     await page.waitForFunction('window.HF_READY === true');
     await page.evaluate((s, w, h) => window.HF.load(s, w, h), spec, W, H);
     return page;

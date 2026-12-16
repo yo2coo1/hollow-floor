@@ -2,6 +2,7 @@
 // joined by short cross-dissolves, hard cuts on scares. Seek-style: drawPix(t) depends only on t.
 // spec.pics: [{t, src, move?: 'in'|'out'|'left'|'right'|'up'|'down'|'hold', focus?: [x, y] (0-1), cut?: true, shake?: s}]
 const MOVES = {  // [zoom start, zoom end, pan x start, pan x end, pan y start, pan y end] (pan in fractions of the spare margin)
+  clip: [1.0, 1.03, 0, 0, 0, 0],  // animated clips carry their own motion: only a whisper of push
   in: [1.04, 1.16, 0, 0, 0, 0], out: [1.16, 1.04, 0, 0, 0, 0], hold: [1.06, 1.09, 0, 0, 0, 0],
   left: [1.14, 1.14, 0.8, -0.8, 0, 0], right: [1.14, 1.14, -0.8, 0.8, 0, 0],
   up: [1.14, 1.14, 0, 0, 0.8, -0.8], down: [1.14, 1.14, 0, 0, -0.8, 0.8],
@@ -12,14 +13,29 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
 export async function loadPics(spec) {
   const imgs = {};
-  await Promise.all([...new Set(spec.pics.map(p => p.src))].map(src => new Promise((ok, bad) => {
+  const cc = spec.choiceCard || {};  // the vote card shows a small picture of each choice
+  await Promise.all([...new Set([...spec.pics.filter(p => !p.clip).map(p => p.src), cc.aSrc, cc.bSrc].filter(Boolean))].map(src => new Promise((ok, bad) => {
     const im = new Image(); im.onload = () => { imgs[src] = im; ok(); }; im.onerror = () => bad(new Error('picture missing: ' + src)); im.src = '/' + src;
   })));
+  globalThis.HF_IMGS = imgs;  // drawOverlay reads the vote pictures from here
   return imgs;
 }
 
+// animated shots: p.clip = folder of frames f0001.jpg.. at 24 fps, p.nframes; p.t0 = when the clip starts (a long shot split in two keeps it)
+const cache = new Map();
+function frameOf(p, t) {
+  const k = Math.max(0, Math.min(p.nframes - 1, Math.floor((t - (p.t0 ?? p.t)) * 24)));
+  const src = `/${p.clip}/f${String(k + 1).padStart(4, '0')}.jpg`;
+  if (!cache.has(src)) {
+    if (cache.size > 12) cache.delete(cache.keys().next().value);
+    cache.set(src, new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => bad(new Error('frame missing: ' + src)); im.src = src; }));
+  }
+  return cache.get(src);
+}
+
 function paint(ctx, im, p, t, t1, W, H) {
-  const [z0, z1, x0, x1, y0, y1] = MOVES[p.move || 'in'] || MOVES.in;
+  // p.zoom [from, to]: a punch-in on a detail of the same clip (focus picks the spot): a second shot for free
+  const [z0, z1, x0, x1, y0, y1] = p.zoom ? [p.zoom[0], p.zoom[1], 0, 0, 0, 0] : MOVES[p.clip ? 'clip' : (p.move || 'in')] || MOVES.in;
   const u = ease(clamp01((t - p.t) / Math.max(0.5, t1 - p.t)));
   const z = z0 + (z1 - z0) * u, cover = Math.max(W / im.width, H / im.height) * z;
   const w = im.width * cover, h = im.height * cover, [fx, fy] = p.focus || [0.5, 0.5];
@@ -33,15 +49,17 @@ function paint(ctx, im, p, t, t1, W, H) {
   ctx.drawImage(im, x, y, w, h);
 }
 
-export function drawPix(ctx, spec, imgs, t, W, H) {
+export async function drawPix(ctx, spec, imgs, t, W, H) {
   const P = spec.pics;
   let i = 0; while (i + 1 < P.length && P[i + 1].t <= t) i++;
   const end = (k) => (P[k + 1] ? P[k + 1].t + XF : spec.duration);
   ctx.imageSmoothingQuality = 'high';
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   const a = P[i].cut || i === 0 ? 1 : clamp01((t - P[i].t) / XF);
-  if (a < 1) paint(ctx, imgs[P[i - 1].src], P[i - 1], t, end(i - 1), W, H);
-  ctx.globalAlpha = a; paint(ctx, imgs[P[i].src], P[i], t, end(i), W, H); ctx.globalAlpha = 1;
+  const img = async (p) => (p.clip ? await frameOf(p, t) : imgs[p.src]);
+  if (a < 1) paint(ctx, await img(P[i - 1]), P[i - 1], t, end(i - 1), W, H);
+  const cur = await img(P[i]);
+  ctx.globalAlpha = a; paint(ctx, cur, P[i], t, end(i), W, H); ctx.globalAlpha = 1;
   for (const e of spec.events || []) {  // light events act on the picture: dim, red wash, flicker
     const until = e.until ?? e.t + 1;
     if (t < e.t || t >= until) continue;

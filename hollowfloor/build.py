@@ -64,7 +64,7 @@ def split_long_pics(pics, duration, hi=3.8):
         n = int((end - p["t"]) // hi)
         for k in range(1, n + 1):
             t = round(p["t"] + (end - p["t"]) * k / (n + 1), 3)
-            out.append({**p, "t": t, "move": NEXT_MOVE.get(out[-1].get("move", "in"), "in"), "cut": False, "shake": 0})
+            out.append({**p, "t": t, "t0": p.get("t0", p["t"]), "move": NEXT_MOVE.get(out[-1].get("move", "in"), "in"), "cut": False, "shake": 0})
     return out
 
 

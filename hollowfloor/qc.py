@@ -108,6 +108,7 @@ def video_checks(mp4, scene, plan, m, probs):
     fps = scene.get("fps", 24)
     log = _ff(["-i", str(mp4), "-vf", "scdet=threshold=8", "-an", "-f", "null", "-"])
     cuts = [float(x) for x in re.findall(r"lavfi\.scd\.time:\s*([\d.]+)", log)]
+    cuts += [float(j) for j in scene.get("jolts", [])]  # one-take POV: a scare lands on a flinch of the camera, not on a cut
     late = [h for h in plan.get("hits", []) if not any(abs(c - h) <= 2.01 / fps for c in cuts)]
     m["hits"], m["hits_on_cut"] = len(plan.get("hits", [])), len(plan.get("hits", [])) - len(late)
     if late:

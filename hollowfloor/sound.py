@@ -297,6 +297,6 @@ def mix(voice_wav, out_wav, p, voice_meta=None):
     (stems / "soundplan.json").write_text(json.dumps(p, indent=1))
     Path(out_wav).with_suffix(".sources.json").write_text(json.dumps({
         "voice": voice_meta or "unknown",
-        "library": {k: {"earshot_sound": man[k]["earshot_sound"], "licence": man[k]["licence"]} for k in used},
+        "library": {k: {"source": man[k].get("earshot_sound") or man[k].get("source"), "licence": man[k]["licence"]} for k in used},
         "synthesized": "electrical hum: hollowfloor/audio.py (numpy)" if p["hums"] else None}, indent=1))
     return out_wav

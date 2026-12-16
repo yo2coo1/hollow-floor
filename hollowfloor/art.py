@@ -37,7 +37,7 @@ def _charge(con):
 
 def _call(prompt, refs=()):
     """One picture as PNG bytes. refs: PNG bytes of reference pictures (the character sheet)."""
-    parts = [{"inlineData": {"mimeType": "image/png", "data": base64.b64encode(r).decode()}} for r in refs] + [{"text": prompt}]
+    parts = [{"inlineData": {"mimeType": _mime(r), "data": base64.b64encode(r).decode()}} for r in refs] + [{"text": prompt}]
     body = {"contents": [{"parts": parts}],
             "generationConfig": {"responseModalities": ["IMAGE"], "imageConfig": {"aspectRatio": "9:16"}}}
     last = None
@@ -75,16 +75,33 @@ def picture(con, slug, prompt, refs=(), name=None):
     return path.relative_to(ROOT).as_posix()
 
 
+def _mime(b):
+    return "image/jpeg" if b[:2] == b"\xff\xd8" else "image/png"
+
+
 def for_part(con, s, part):
-    """Fills in src for every picture of a story part. The cast sheet is made once per story and reused."""
+    """Fills in src for every picture of a story part. "cast" is {"key": "how they look"}: each character gets its own
+    reference sheet (made once per story), and a picture gets only the sheets of the characters it lists in "who", so a
+    character never turns up in a shot it isn't in (a monster before its reveal spoils the story)."""
     pics = s["parts"][part].get("pics", [])
-    refs = []
-    if s.get("cast"):
-        sheet = picture(con, s["slug"], "Character reference sheet, plain dark background, full body, front view, side by side, "
-                        "no text: " + s["cast"], name="cast")
-        refs = [(ROOT / sheet).read_bytes()]
+    cast = s.get("cast") or {}
+    if isinstance(cast, str):  # older stories: one line, one shared sheet for everyone
+        cast = {"all": cast}
+    sheets = {k: (ROOT / picture(con, s["slug"], "Character reference, plain dark background, one full-body figure, front view, "
+                                 "no text: " + v, name=f"cast_{k}")).read_bytes() for k, v in cast.items()}
     for i, p in enumerate(pics):
-        p["src"] = picture(con, s["slug"], p["prompt"], refs, name=f"{part}_{i:02d}")
+        if "same" in p:  # a punch-in on another shot: reuses its picture (and clip), costs nothing
+            continue
+        who = p.get("who", list(sheets) if "all" in sheets else [])
+        refs = [sheets[k] for k in who if k in sheets]
+        prompt = p["prompt"]
+        if refs:
+            prompt = ("The reference images only show how these characters look. Draw ONLY what is described below: "
+                      "no other characters, no lineup, a single scene.\n" + prompt)
+        p["src"] = picture(con, s["slug"], prompt, refs, name=f"{part}_{i:02d}")
+    for p in pics:
+        if "same" in p:
+            p["src"] = pics[p["same"]]["src"]
     return pics
 
 

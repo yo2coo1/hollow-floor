@@ -174,7 +174,7 @@ def scene_for(story, key):
 
 PROP_TYPES = {"door", "bulb", "window", "bed", "table", "chair", "tv", "phone", "crate", "shelf", "couch", "lamp", "note", "fridge", "counter", "coin", "bottle", "plank", "liftdoor", "glow", "dryer"}
 SHOT_TPLS = {"wide", "push", "face", "ots", "low", "insert", "peephole", "pov"}
-EVENT_TYPES = {"flicker", "blackout", "dim", "off", "red", "flash", "peephole", "cctv", "card"}
+EVENT_TYPES = {"flicker", "blackout", "dim", "off", "red", "flash", "peephole", "cctv", "card", "clock", "bubble"}  # clock/bubble: story clock and spoken lines (pix look)
 CARD_KINDS = {"rule", "note", "phone"}  # flat look on-screen cards
 SFX_TYPES = {"footsteps", "creak", "hit", "buzz", "knock", "ring"}
 try:  # v3: any sound in the sfx/ library may be cued by name too (door_slam, phone_vibrate, chain, ...)
@@ -309,6 +309,69 @@ def variety_problems(story, recent):
     return p
 
 
+HINT = re.compile(r"\b(it|he|him|tall|thing|something|someone|angry)\b", re.I)
+
+
+def _line_of(ref, lines):
+    """Which line a time reference belongs to: "L3+0.5" -> 3, "w:lot" -> first line that says it; None for plain seconds."""
+    if isinstance(ref, str):
+        m = re.match(r"L(\d+)", ref)
+        if m:
+            return int(m.group(1))
+        m = re.match(r"w:([\w']+)", ref)
+        if m:
+            return next((i for i, l in enumerate(lines) if m.group(1).lower() in re.findall(r"[\w']+", l["say"].lower())), None)
+    return None
+
+
+def pov_problems(ep):
+    """Gate for a first-person POV episode (render/pov, no narrator): "you" speak as one of the cast."""
+    p, cast, lines, pov = [], ep.get("cast", {}), ep.get("lines", []), ep.get("pov", {})
+    you = ep.get("you")
+    if you not in cast:
+        p.append("pov: 'you' must name the cast member the camera is")
+    elif cast[you].get("look"):
+        p.append(f"pov: {you} is the camera and can't also have a body (look)")
+    if not lines:
+        p.append("pov: no lines")
+    if not any(l.get("who") == you for l in lines):
+        p.append("pov: you never speak (no narrator, so your lines carry the context)")
+    for i, l in enumerate(lines):
+        if l.get("who") not in cast:
+            p.append(f"line {i}: speaker '{l.get('who')}' is not in the cast")
+        if l.get("mood") and l["mood"] not in MOODS:
+            p.append(f"line {i}: unknown mood '{l['mood']}'")
+        low = " " + re.sub(r"[^a-z\- ]", " ", l.get("say", "").lower()) + " "
+        hit = [b for b in BANNED if f" {b} " in low]
+        if hit:
+            p.append(f"line {i}: content gate words {hit}")
+    for who, c in cast.items():
+        if who != you and not c.get("voice"):
+            p.append(f"pov: {who} has no voice")
+    if not pov.get("walk"):
+        p.append("pov: no walk path (the camera must move like a handheld take)")
+    if not any(b[1] for b in pov.get("beam", [[0, 1]])):
+        p.append("pov: the flashlight is never on")
+    ch = ep.get("overlay", {}).get("choice") or {}
+    if not (ch.get("a") and ch.get("b")):
+        p.append("pov: Part 1 needs the A/B choice card")
+    # the monster is never shown before the story hints at it (a line about it, or a sound before it)
+    hint = next((i for i, l in enumerate(lines) if l.get("who") != "monster" and HINT.search(l.get("say", ""))), None)
+    for who, c in cast.items():
+        if c.get("kind") != "monster":
+            continue
+        hide = (pov.get("stage", {}).get(who) or {}).get("hide")
+        shown = next((k[0] for k in hide or [] if not k[1]), None) if hide else 0
+        at = _line_of(shown, lines)
+        if shown == 0 or at is None:
+            p.append(f"pov: {who} must stay hidden until a line reveals it (hide: [[0, 1], [\"L<n>\"|\"w:word\", 0]])")
+        elif hint is None or at <= hint:
+            p.append(f"pov: {who} appears at line {at} before the story hints at it")
+    return p
+
+
 def all_problems(story, con=None, recent=None):
+    if "pov" in story:  # a first-person POV episode file (hollowfloor/pov_build.py)
+        return pov_problems(story)
     recent = recent_stories(story) if recent is None else recent
     return check(story, con) + cue_problems(story) + scene_problems(story) + style_problems(story) + variety_problems(story, recent)

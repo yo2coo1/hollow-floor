@@ -743,7 +743,7 @@ function drawFlat(ctx, spec, t, W, H, u, font, wrap) {
   const fade = (t0, t1) => clamp01((t - t0) / 0.18) * clamp01((t1 - t) / 0.18);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
 
-  if (spec.title && t < (spec.title.until ?? 1.2)) {
+  if (spec.title && spec.look !== 'pix' && t < (spec.title.until ?? 1.2)) {  // pix: the narrator's first line is the hook, no title card over it
     ctx.globalAlpha = clamp01(((spec.title.until ?? 1.2) - t) / 0.25);
     const lines = wrap(spec.title.text.toUpperCase(), 100, W * 0.84);
     lines.forEach((l, i) => { ctx.font = font(100); text(l, W / 2, H * 0.3 + (i - (lines.length - 1) / 2) * 112 * u, i === lines.length - 1 ? YEL : '#fff'); });
@@ -754,7 +754,10 @@ function drawFlat(ctx, spec, t, W, H, u, font, wrap) {
   for (const e of spec.events || []) {
     const end = e.until ?? e.t + 3;
     if (e.type !== 'card' || t < e.t || t >= end) continue;
-    const a = fade(e.t, end), sc = 0.9 + 0.1 * clamp01((t - e.t) / 0.18);
+    const prevJoin = (spec.events || []).some(o => o !== e && o.type === 'card' && o.kind === e.kind && Math.abs((o.until ?? o.t + 3) - e.t) < 0.02);
+    const nextJoin = (spec.events || []).some(o => o !== e && o.type === 'card' && o.kind === e.kind && Math.abs(o.t - end) < 0.02);
+    // a card that hands over to the next of its kind (rule 1 -> 2 -> 3) swaps in place: no fade dip, no blink
+    const a = (prevJoin ? 1 : clamp01((t - e.t) / 0.18)) * (nextJoin ? 1 : clamp01((end - t) / 0.18)), sc = prevJoin ? 1 : 0.9 + 0.1 * clamp01((t - e.t) / 0.18);
     ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, H * 0.4); ctx.scale(sc, sc);  // below the HUD, above the captions
     if (e.kind === 'rule') {
       ctx.font = font(52); const label = `RULE #${e.n ?? 1}`, pw = ctx.measureText(label).width + 64 * u;
@@ -793,6 +796,22 @@ function drawFlat(ctx, spec, t, W, H, u, font, wrap) {
     ctx.restore(); ctx.textAlign = 'center'; ctx.globalAlpha = 1;
   }
 
+  // speech bubbles: {type:'bubble', t, until, text} a spoken line drawn on screen, upper third (the caption still runs below)
+  for (const e of spec.events || []) {
+    if (e.type !== 'bubble' || t < e.t || t >= (e.until ?? e.t + 2.5)) continue;
+    const a = fade(e.t, e.until ?? e.t + 2.5), lines = wrap(e.text, 52, W * 0.66), bw = W * 0.74, lh = 64 * u, bh = lines.length * lh + 60 * u;
+    const BY = H * 0.31;  // under the story clock, above the caption
+    const bx = (W - bw) / 2, by = BY - bh / 2, sc = 0.85 + 0.15 * clamp01((t - e.t) / 0.15);
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, BY); ctx.scale(sc, sc); ctx.translate(-W / 2, -BY);
+    ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 20 * u; ctx.fillStyle = '#fbf7ee';
+    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 34 * u); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(W / 2 - 30 * u, by + bh - 2); ctx.lineTo(W / 2 + 10 * u, by + bh + 46 * u); ctx.lineTo(W / 2 + 34 * u, by + bh - 2); ctx.fill();
+    ctx.shadowColor = 'transparent'; ctx.lineWidth = 5 * u; ctx.strokeStyle = '#0b0e18'; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 34 * u); ctx.stroke();
+    ctx.fillStyle = '#14182a'; ctx.font = font(52);
+    lines.forEach((l, i) => ctx.fillText(l, W / 2, by + 30 * u + lh * (i + 0.5)));
+    ctx.restore();
+  }
+
   const cc = spec.choiceCard;  // the vote: a full A-or-B screen with a 5-second countdown ring
   if (cc && t >= cc.from) {
     const k = clamp01((t - cc.from) / 0.3), el = t - cc.from;
@@ -804,12 +823,19 @@ function drawFlat(ctx, spec, t, W, H, u, font, wrap) {
     ctx.font = font(70); ctx.fillStyle = RED; ctx.fillText(String(Math.max(1, 5 - Math.floor(el))), cx, cy + 4 * u);
     ctx.setLineDash([16 * u, 14 * u]); ctx.lineWidth = 4 * u; ctx.strokeStyle = 'rgba(255,255,255,0.3)';
     ctx.beginPath(); ctx.moveTo(cx, H * 0.28); ctx.lineTo(cx, H * 0.5); ctx.stroke(); ctx.setLineDash([]);
-    [['A', cc.a, W * 0.27, YEL], ['B', cc.b, W * 0.73, '#fff']].forEach(([n, label, x, col], i) => {
+    const pics = globalThis.HF_IMGS || {};
+    [['A', cc.a, W * 0.27, YEL, pics[cc.aSrc]], ['B', cc.b, W * 0.73, '#fff', pics[cc.bSrc]]].forEach(([n, label, x, col, im], i) => {
       const s = 1 + 0.12 * clamp01(1 - (el - 0.15 * i) / 0.25);  // each letter pops in
-      ctx.font = font(230 * s); text(n, x, H * 0.35, col, 10);
-      fitFont(label.toUpperCase(), 76, W * 0.4); text(label.toUpperCase(), x, H * 0.46, col);
+      if (im) {  // a small picture of this choice, the letter as a badge on its corner
+        const bw = W * 0.4, bh = H * 0.19, bx = x - bw / 2, by = H * 0.265, c = Math.max(bw / im.width, bh / im.height);
+        ctx.save(); ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 26 * u); ctx.clip();
+        ctx.drawImage(im, x - im.width * c / 2, by + bh / 2 - im.height * c / 2, im.width * c, im.height * c); ctx.restore();
+        ctx.lineWidth = 7 * u; ctx.strokeStyle = col; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 26 * u); ctx.stroke();
+        ctx.font = font(110 * s); text(n, bx + 40 * u, by + 20 * u, col, 9);
+      } else { ctx.font = font(230 * s); text(n, x, H * 0.35, col, 10); }
+      fitFont(label.toUpperCase(), 76, W * 0.4); text(label.toUpperCase(), x, im ? H * 0.495 : H * 0.46, col);  // under the picture
     });
-    fitFont((cc.prompt || 'What would you do?').toUpperCase(), 62, W * 0.86); text((cc.prompt || 'What would you do?').toUpperCase(), W / 2, H * 0.535, '#fff');
+    fitFont((cc.prompt || 'What would you do?').toUpperCase(), 62, W * 0.86); text((cc.prompt || 'What would you do?').toUpperCase(), W / 2, cc.aSrc ? H * 0.56 : H * 0.535, '#fff');
     ctx.font = font(40); ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText(`COMMENT A OR B · ${(cc.footer || 'PART 2 TOMORROW').toUpperCase()}`, W / 2, H * 0.7);
     ctx.restore();
   }
@@ -826,7 +852,8 @@ function drawFlat(ctx, spec, t, W, H, u, font, wrap) {
     ctx.save(); ctx.textAlign = 'left';
     const x = W * 0.07; let y = H * 0.115;
     if (spec.pill) { ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(x + 11 * u, y, 11 * u, 0, Math.PI * 2); ctx.fill(); ctx.font = font(32); text(spec.pill, x + 34 * u, y + 2 * u, '#fff', 5); }
-    const steps = (spec.hudSteps || []).filter(h => h.t <= t), hs = steps.at(-1);
+    // pix: no counter; a story clock instead (events {type:'clock', t, text:'12:00 AM'}) that jumps as the hours pass
+    const steps = spec.look === 'pix' ? (spec.events || []).filter(e => e.type === 'clock' && e.t <= t) : (spec.hudSteps || []).filter(h => h.t <= t), hs = steps.at(-1);
     if (hs) {
       const m = hs.text.match(/^(.*?)\s*([+-]?\d+)$/), label = m ? m[1] : '', num = m ? m[2] : hs.text, since = t - hs.t;
       const hot = hs.t > 0 && since < 0.6, pop = hs.t > 0 && since < 0.3 ? 1 + 0.2 * (1 - since / 0.3) : 1;

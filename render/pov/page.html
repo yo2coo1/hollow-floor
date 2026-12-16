@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>@font-face { font-family: 'HF Brand'; src: url('/render/fonts/ArchivoBlack-Regular.ttf'); }</style>
+<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }</script>
+<script type="module">
+// First-person POV renderer behind render.js (spec.engine === "pov"): same window.HF interface as render/page.html.
+// One continuous take: one scene, one camera, a strong fisheye (barrel) lens on top of a wide field of view.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { buildPov } from '/render/pov/pov.js';
+import { drawPovOverlay } from '/render/pov/overlay.js';
+
+// barrel distortion (straight walls bend at the edges) + light vignette + scare flash / red wash
+const Lens = { uniforms: { tDiffuse: { value: null }, k: { value: 0.34 }, aspect: { value: 9 / 16 }, flash: { value: 0 }, red: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float k, aspect, flash, red; varying vec2 vUv;
+    void main(){
+      vec2 d = vUv - 0.5; d.x *= aspect; float r2 = dot(d, d);
+      vec2 s = d * (1.0 + k * r2) / (1.0 + k * (0.25 * aspect * aspect + 0.25)); s.x /= aspect;
+      vec3 c = texture2D(tDiffuse, 0.5 + s).rgb;
+      c *= 1.0 - 0.22 * smoothstep(0.2, 0.8, r2 * 2.2);
+      c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(1.4, 0.35, 0.3), red);
+      c += flash;
+      gl_FragColor = vec4(c, 1.0); }` };
+
+let R, out, ctx, st, composer, lens, spec;
+window.HF = {
+  load(s, W, H) {
+    spec = s;
+    const q = Object.assign({ scale: 1, bloom: true }, spec.quality || {});
+    const w = Math.round(W * q.scale), h = Math.round(H * q.scale);
+    R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    R.setSize(w, h, false); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+    R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = spec.exposure ?? 1.5; R.outputColorSpace = THREE.SRGBColorSpace;
+    out = Object.assign(document.createElement('canvas'), { width: W, height: H }); ctx = out.getContext('2d');
+    st = buildPov(spec, w / h);
+    composer = new EffectComposer(R); composer.setSize(w, h);
+    composer.addPass(new RenderPass(st.scene, st.cam));
+    if (q.bloom) composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.3, 0.5, 0.85));
+    lens = new ShaderPass(Lens); lens.uniforms.aspect.value = w / h; lens.uniforms.k.value = spec.barrel ?? 0.34; composer.addPass(lens);
+    composer.addPass(new OutputPass());
+    return true;
+  },
+  setThumb(th) { spec.thumb = th; },
+  frame(t, mode) {
+    const fx = st.update(t);
+    lens.uniforms.flash.value = fx.flash || 0; lens.uniforms.red.value = fx.red || 0;
+    composer.render();
+    ctx.drawImage(R.domElement, 0, 0, out.width, out.height);
+    if (mode !== 'clean') drawPovOverlay(ctx, { ...(spec.overlay || {}), lines: spec.lines || [] }, t, out.width, out.height);
+    return out.toDataURL('image/jpeg', 0.92).slice(23);
+  },
+};
+document.fonts.load("84px 'HF Brand'").then(() => { window.HF_READY = true; });
+</script>
