@@ -216,6 +216,8 @@ def scene_problems(story):
             if "tpl" in s:
                 if s["tpl"] not in SHOT_TPLS:
                     p.append(f"{key}: unknown shot template '{s['tpl']}'")
+                if s["tpl"] in ("ots", "pov") and "at" not in s:
+                    p.append(f"{key}: a '{s['tpl']}' shot needs \"at\" (what the camera looks at)")
                 for k in ("target", "at"):
                     if k in s and s[k] not in names:
                         p.append(f"{key}: shot {k} '{s[k]}' is not a prop name or character id")

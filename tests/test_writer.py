@@ -72,3 +72,14 @@ tmp = Path(tempfile.mkdtemp())
 sf.write(str(tmp / "v.wav"), np.zeros(audio.SR * 5, np.float32), audio.SR)
 audio.mix(tmp / "v.wav", tmp / "m.wav", events=[{"type": "buzz", "t": 1.0}, {"type": "footsteps", "t": 2.0}])
 print("sound span self-check: OK")
+
+# an ots/pov shot with no "at" is flagged by the gate and still builds (looks straight ahead)
+from hollowfloor import director
+s = copy.deepcopy(base)
+sc = s["parts"]["part1"]
+who = sc["characters"][0]["id"]
+sc["shots"].append({"t": 5.0, "tpl": "pov", "target": who})
+assert any('needs "at"' in p for p in story.scene_problems(s))
+cam = director.camera(sc["shots"][-1], sc, 6.0)
+assert len(cam["look"]) == 3
+print("shot at self-check: OK")
