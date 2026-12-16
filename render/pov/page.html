@@ -12,7 +12,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildPov } from '/render/pov/pov.js';
-import { drawPovOverlay } from '/render/pov/overlay.js';
+import { drawPovOverlay, drawThumb } from '/render/pov/overlay.js';
 
 // barrel distortion (straight walls bend at the edges) + light vignette + scare flash / red wash
 const Lens = { uniforms: { tDiffuse: { value: null }, k: { value: 0.34 }, aspect: { value: 9 / 16 }, flash: { value: 0 }, red: { value: 0 } },
@@ -24,8 +24,8 @@ const Lens = { uniforms: { tDiffuse: { value: null }, k: { value: 0.34 }, aspect
       vec3 c = texture2D(tDiffuse, 0.5 + s).rgb;
       c *= 1.0 - 0.22 * smoothstep(0.2, 0.8, r2 * 2.2);
       c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(1.4, 0.35, 0.3), red);
-      c += flash;
-      gl_FragColor = vec4(c, 1.0); }` };
+      c = (c + max(flash, 0.0)) * clamp(1.0 + min(flash, 0.0), 0.0, 1.0);   // flash > 0 brightens, < 0 fades to black
+      gl_FragColor = vec4(max(c, 0.0), 1.0); }` };
 
 let R, out, ctx, st, composer, lens, spec;
 window.HF = {
@@ -51,7 +51,8 @@ window.HF = {
     lens.uniforms.flash.value = fx.flash || 0; lens.uniforms.red.value = fx.red || 0;
     composer.render();
     ctx.drawImage(R.domElement, 0, 0, out.width, out.height);
-    if (mode !== 'clean') drawPovOverlay(ctx, { ...(spec.overlay || {}), lines: spec.lines || [] }, t, out.width, out.height);
+    if (mode === 'thumb') drawThumb(ctx, spec.thumb || {}, out.width, out.height);
+    else if (mode !== 'clean') drawPovOverlay(ctx, { ...(spec.overlay || {}), lines: spec.lines || [] }, t, out.width, out.height);
     return out.toDataURL('image/jpeg', 0.92).slice(23);
   },
 };

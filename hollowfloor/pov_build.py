@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from . import sound
+from . import pov_director, sound
 from .config import CONFIG, ROOT
 from .toon_build import SR, resolve, synth_lines
 
@@ -70,14 +70,19 @@ def footfalls(walk, duration, dt=1 / 240):
 def build(ep_path, out_mp4, scale=1.0, still=None):
     ep = json.loads(Path(ep_path).read_text(encoding="utf-8"))
     out = Path(out_mp4); work = out.with_suffix(""); work.mkdir(parents=True, exist_ok=True)
+    if "beats" in ep:  # written as story beats: the director lays out the lines, then the camera from the voiced timings
+        ep["lines"] = pov_director.lines(ep)
     track, lines, words, end = synth_lines(ep, work)
+    if "beats" in ep:
+        ep["pov"], ep["sound"], ep["overlay"] = pov_director.stage(ep, lines)
     R = lambda o: resolve(o, lines, words, end)
     ov = R(ep.get("overlay", {}))
     ov["colors"] = {who: c.get("sub", "#ffffff") for who, c in ep["cast"].items()}
     tail = ep.get("tail", 0.8)
-    if ov.get("choice"):
-        ov["choice"].setdefault("t0", round(end + tail, 2))
-    duration = round(max(ov.get("choice", {}).get("t0", end) + ep.get("card_seconds", 3.5), end + 1.0), 2)
+    card = ov.get("choice") or ov.get("endCard")
+    if card:
+        card.setdefault("t0", round(end + tail, 2))
+    duration = round(max((card or {}).get("t0", end) + ep.get("card_seconds", 3.5), end + 1.0), 2)
     pov = R(ep.get("pov", {}))
     steps = footfalls(pov["walk"], duration) if pov.get("walk") else []
     # mouth movement: loudness of the voice track per frame; pov.js opens the mouth only inside the speaker's words
@@ -113,7 +118,9 @@ def build(ep_path, out_mp4, scale=1.0, still=None):
     (work / "scene.resolved.json").write_text(json.dumps({"duration": duration, "fps": fps, "captions": words, "events": [],
                                                           "jolts": spec.get("jolts", []), "engine": "pov"}, indent=1), encoding="utf-8")
     subprocess.run(["node", str(ROOT / "render/render.js"), str(work / "scene.pov.json"), str(out), "--audio", str(mix), "--scale", str(scale)], check=True)
-    return {"video": str(out), "seconds": duration, "lines": len(lines), "work": str(work)}
+    j = spec.get("jolts") or [2.0]  # thumbnails: the first scare's face, and the last scare a moment later
+    thumbs = [round(min(j[0] + 0.8, end), 2), round(min(j[-1] + 2.5, end), 2)]
+    return {"video": str(out), "seconds": duration, "lines": len(lines), "work": str(work), "thumbs": thumbs}
 
 
 if __name__ == "__main__":

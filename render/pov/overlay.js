@@ -60,9 +60,36 @@ function choiceCard(ctx, ch, t, W, H) {
   ctx.restore();
 }
 
+function endCard(ctx, ec, t, W, H) {   // Part 2: what you chose, THE END, and a reason to follow
+  if (!ec || t < ec.t0) return;
+  const k = ease((t - ec.t0) / 0.3);
+  ctx.save(); ctx.fillStyle = `rgba(8,8,16,${0.7 * k})`; ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  const sm = Math.round(W * 0.04), big = Math.round(W * 0.1), y = H * 0.42;
+  if (ec.chose) { ctx.font = `${sm}px ${FONT}`; ctx.fillStyle = '#e8e8f0'; ctx.fillText(`YOU CHOSE: ${ec.chose}`, W / 2, y - big * 1.1); }
+  ctx.font = `${big}px ${FONT}`; ctx.lineWidth = big * 0.18; ctx.strokeStyle = '#0b0a12';
+  ctx.strokeText(ec.title || 'THE END?', W / 2, y); ctx.fillStyle = '#ffffff'; ctx.fillText(ec.title || 'THE END?', W / 2, y);
+  ctx.font = `${sm}px ${FONT}`; ctx.fillStyle = '#ffd34d'; ctx.fillText(ec.tag || 'FOLLOW FOR THE NEXT STORY', W / 2, y + big * 1.2);
+  ctx.restore();
+}
+
+export function drawThumb(ctx, th, W, H) {   // thumbnail: the frame, a dark band, 2-4 big words, a PART badge
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  const g = ctx.createLinearGradient(0, H * 0.55, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.75)');
+  ctx.fillStyle = g; ctx.fillRect(0, H * 0.55, W, H * 0.45);
+  const big = Math.round(W * 0.12), words = (th.text || '').toUpperCase().split(' '), rows = [];
+  for (const w of words) { const r = rows[rows.length - 1]; if (!r || (r + ' ' + w).length > 11) rows.push(w); else rows[rows.length - 1] = r + ' ' + w; }
+  ctx.font = `${big}px ${FONT}`; ctx.lineWidth = big * 0.2; ctx.strokeStyle = '#0b0a12';
+  rows.forEach((r, i) => { const y = H * 0.72 + (i - (rows.length - 1) / 2) * big * 1.08; ctx.strokeText(r, W / 2, y); ctx.fillStyle = i === rows.length - 1 ? '#ff4a4a' : '#ffffff'; ctx.fillText(r, W / 2, y); });
+  if (th.badge) { const s = Math.round(W * 0.045); ctx.font = `${s}px ${FONT}`; const w = ctx.measureText(th.badge).width + s * 1.6;
+    ctx.beginPath(); ctx.roundRect(W / 2 - w / 2, H * 0.1 - s, w, s * 2, s * 0.5); ctx.fillStyle = '#d8262f'; ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(th.badge, W / 2, H * 0.1 + 1); }
+  ctx.restore();
+}
+
 export function drawPovOverlay(ctx, spec, t, W, H) {
-  const end = spec.choice && t >= spec.choice.t0;
+  const end = (spec.choice && t >= spec.choice.t0) || (spec.endCard && t >= spec.endCard.t0);
   if (!end) clock(ctx, spec.clock, t, W, H);
   if (!end) captions(ctx, spec.lines || [], spec.colors || {}, t, W, H);
   choiceCard(ctx, spec.choice, t, W, H);
+  endCard(ctx, spec.endCard, t, W, H);
 }

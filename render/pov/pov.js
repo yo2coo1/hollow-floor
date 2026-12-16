@@ -310,7 +310,7 @@ export function buildPov(spec, aspect) {
       const i = info[who];
       c.root.visible = !!step(i.hide ? i.hide.map(([a, v]) => [a, 1 - v]) : null, t, 1);
       let { p, moving } = posAt(who, t);
-      const grab = (spec.grabs || []).filter(g => g.who === who && t >= g.t).pop();
+      const grab = (spec.grabs || []).filter(g => g.who === who && t >= g.t && !(t >= g.until)).pop();   // until: pulled free
       if (grab) {   // held by the shoulder: she stays just in front of him, a little to his left, and moves with him
         const q = posAt(grab.by, t).p, ry = C[grab.by].root.rotation.y;
         p = [q[0] + Math.sin(ry) * 0.35 - Math.cos(ry) * 0.55, q[1] + Math.cos(ry) * 0.35 + Math.sin(ry) * 0.55]; moving = posAt(grab.by, t).moving;
@@ -337,14 +337,15 @@ export function buildPov(spec, aspect) {
       if (spec.cast[who].kind === 'monster') {   // fixed grin, stiff jerky stride
         c.mouth.scale.set(1.6, 0.15 + talk * 0.7, 0.5);
         for (const b of c.brows) { b.b.rotation.z = Math.PI / 2 + b.s * 0.45; b.b.position.y = 0.1; }   // angry
-        const held = (spec.grabs || []).find(g => g.by === who && t >= g.t);
+        const held = (spec.grabs || []).find(g => g.by === who && t >= g.t && !(t >= g.until));
         if (held) { const a = c.arms[0]; a.shoulder.rotation.x = -0.6; a.shoulder.rotation.z = -0.4; a.elbow.rotation.x = -0.25; }   // hand on her shoulder
       } else if (round) c.mouth.scale.x *= 0.6;
     }
 
     let flash = 0, red = 0;
     for (const e of spec.fx || []) {
-      const k = (t - e.t) / (e.dur || 0.4); if (k < 0 || k > 1) continue;
+      const k = (t - e.t) / (e.dur || 0.4); if (k < 0 || (k > 1 && e.type !== 'black')) continue;
+      if (e.type === 'black') { flash = Math.min(flash, -1.2 * Math.min(1, k * 3)); continue; }   // fade to black and stay
       if (e.type === 'flash') flash = Math.max(flash, (1 - k) * 0.6); else red = Math.max(red, Math.sin(k * Math.PI) * 0.7);
     }
     return { flash, red };

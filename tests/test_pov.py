@@ -18,4 +18,34 @@ steps = pov_build.footfalls([[0, 0, 0], [1, 0, 0], [5, 0, -5], [6, 0, -5], [8, 0
 assert not [t for t in steps if t < 0.9] and not [t for t in steps if 5.05 < t < 5.9]
 walk = [b - a for a, b in zip(steps, steps[1:]) if b < 5]; run = [b - a for a, b in zip(steps, steps[1:]) if a > 6.1]
 assert 0.45 < sum(walk) / len(walk) < 0.65 and sum(run) / len(run) < 0.42, (walk, run)
+
+# director: beats -> lines with the right gaps, then a consistent take from (fake) voiced timings
+from hollowfloor import pov_director as D
+def fake_timeline(lines):
+    t, out = 0.0, []
+    for l in lines:
+        t = l.get("at", t + l.get("gap", 0.25)); d = 0.31 * len(l["say"].split())
+        out.append({"who": l["who"], "t0": t, "t1": t + d, "words": [{"w": w, "t0": t + i * 0.31, "t1": t + (i + 1) * 0.31} for i, w in enumerate(l["say"].split())]})
+        t += d
+    return out
+S = lambda w, x: {"who": w, "mood": "tense", "say": x}
+p1 = {"you": "me", "salt": 3, "beats": [{"do": "arrive"}, S("me", "First night here."), {"do": "walk", "secs": 4}, {"do": "sound", "name": "scrape", "side": "right"},
+      S("me", "Hello?"), {"do": "walk", "secs": 3}, {"do": "meet", "who": "her", "side": "left"}, S("her", "It is coming for us."),
+      S("her", "We have no time left."), {"do": "appear", "who": "monster", "on": "time"}, {"do": "pause", "secs": 1}, S("her", "Run!"),
+      {"do": "flee"}, {"do": "taken", "who": "her", "by": "monster"}, {"do": "look_hand"}, {"do": "look_back"}, S("monster", "Too late.")]}
+ls = D.lines(p1)
+assert ls[0]["at"] == 1.3 and ls[1]["gap"] == 6.85 and ls[2]["gap"] == 5.25, ls[:3]
+tl = fake_timeline(ls)
+pov, snd, ov = D.stage(p1, tl)
+ts = [k[0] for k in pov["walk"]]
+assert ts == sorted(ts) and [k[0] for k in pov["look"]] == sorted(k[0] for k in pov["look"])
+assert max(k[2] for k in pov["walk"]) <= 2.45, "never through the doors"
+assert len([c for c in snd["cues"] if c.get("hit")]) == 2 and len(pov["jolts"]) >= 2
+assert any(c["name"] == "floor_creak" for c in snd["cues"]), "unknown sound mapped to one we have"
+assert pov["stage"]["monster"]["hide"][1][0] >= tl[3]["t0"] and pov["stage"]["monster"]["hide"][1][0] < tl[3]["t1"], "he appears on the word, not before"
+p2 = {"you": "me", "beats": [{"do": "resume", "who": "her", "by": "monster"}, S("monster", "You came back."), {"do": "pull"}, S("her", "Go!"),
+      {"do": "turn"}, {"do": "flee", "secs": 1.2}, {"do": "doors", "open": True}, S("her", "We made it.")]}
+pov, snd, ov = D.stage(p2, fake_timeline(D.lines(p2)))
+assert pov["grabs"][0].get("until"), "pulled free"
+assert any(f["type"] == "black" for f in pov["fx"])
 print("pov self-check: OK")

@@ -110,7 +110,13 @@ def render_part(con, sid, s, key):
             raise
     # quality gate: technical check + qc (audio, picture, captions, sync); up to 3 tries, every result logged
     for attempt in range(3):
-        r = build.build(story.scene_for(s, key), s["scripts"][key], str(out / f"{key}.mp4"), attempt=attempt)
+        if s.get("engine") == "pov":  # first-person story beats: the director lays out the take (render/pov)
+            from . import pov_build
+            ep = out / f"{key}.episode.json"
+            ep.write_text(json.dumps(story.episode_for(s, key), ensure_ascii=False), encoding="utf-8")
+            r = pov_build.build(ep, out / f"{key}.mp4")
+        else:
+            r = build.build(story.scene_for(s, key), s["scripts"][key], str(out / f"{key}.mp4"), attempt=attempt)
         probs = technical_check(out / f"{key}.mp4")
         if CONFIG.get("sound", {}).get("engine") == "v3":
             from . import qc
@@ -122,7 +128,8 @@ def render_part(con, sid, s, key):
         raise RuntimeError(f"quality gate failed 3 times for story {sid} {key}: {probs}")
     th = metadata.versions(s.get("thumbs", {}).get(key, s.get("thumbnail_text", "")))
     for v, t in zip("AB", r["thumbs"]):
-        subprocess.run(["node", str(ROOT / "render/render.js"), str(out / key / "scene.resolved.json"), "x", "--thumb", str(t),
+        scene = out / key / ("scene.pov.json" if s.get("engine") == "pov" else "scene.resolved.json")
+        subprocess.run(["node", str(ROOT / "render/render.js"), str(scene), "x", "--thumb", str(t),
                         str(out / f"{key}_thumb{v}.jpg"), th[v], "PART 1" if part == 1 else "PART 2"], check=True)
     art = storage.stage([out / f"{key}.mp4", out / f"{key}_thumbA.jpg", out / f"{key}_thumbB.jpg"])
     con.execute("INSERT INTO videos (story_id, part, branch, file_path, thumbnail_path, seconds, rendered_at, status, artifact) VALUES (?,?,?,?,?,?,?, 'rendered', ?) "
@@ -183,7 +190,11 @@ def step_plan_part1(con, now, write=True):
         if row is None:
             if not write:
                 log.info("no ready story for slot %s", iso(slot)); return
-            sid, _ = writer.write_one(con)
+            if CONFIG.get("writer", {}).get("format") == "pov":  # first-person 3D stories (owner approved the look 2026-12-15)
+                from . import pov_writer
+                sid, _ = pov_writer.write_one(con)
+            else:
+                sid, _ = writer.write_one(con)
         else:
             sid = row["id"]
         s = story_file(sid)

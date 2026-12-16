@@ -132,3 +132,10 @@ models = ["gemini-3.1-flash-lite-image", "gemini-2.5-flash-image"]
 price = 0.0336
 month_cap = 20.0
 style = "Vertical 9:16 frame from a clean flat 2D vector cartoon horror short for social media (owner choice 2026-12-15). Flat colors with simple soft shading, clean bold outlines, simple geometric shapes, minimal texture. Simple cartoon people: round heads, small dot eyes, thin limbs, simple clothes. Warm lamp light against deep blue night, readable mid-tones, no large pure-black areas. Uncluttered composition with one clear subject and big readable props. No text, no letters, no captions, no watermark, no fine stripes or blinds."
+
+# First-person POV stories (render/pov, hollowfloor/pov_writer + pov_director). Owner approved the look 2026-12-15.
+[writer]
+format = "pov"   # "pov" = first-person 3D beat stories; anything else = the older writer
+
+[pov]
+places = ["museum"]   # place kinds render/pov can build
