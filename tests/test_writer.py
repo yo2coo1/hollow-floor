@@ -83,3 +83,23 @@ assert any('needs "at"' in p for p in story.scene_problems(s))
 cam = director.camera(sc["shots"][-1], sc, 6.0)
 assert len(cam["look"]) == 3
 print("shot at self-check: OK")
+
+# mechanical slips are fixed by code before the gate: reused look / camera+pacing, misspelled twist, buzz with no end
+from hollowfloor.config import CONFIG
+s = copy.deepcopy(base)
+prev = {"look": "sodium", "camera": "handheld", "pacing": "steady"}
+orig_recent = story.recent_stories
+story.recent_stories = lambda st, n=4, root=None: [{"slug": "before", "style": prev}]
+try:
+    s["style"].update(look="sodium", camera="handheld", pacing="steady", twists={"A": "Followed Home", "B": "loop"})
+    s["parts"]["part1"].setdefault("audio", []).append({"type": "buzz", "t": 3.0})
+    writer._vary(s)
+    st = s["style"]
+    assert st["look"] != "sodium" and st["look"] in CONFIG["looks"]
+    assert (st["camera"], st["pacing"]) != ("handheld", "steady") and st["pacing"] in CONFIG["styles"]["pacing"]
+    assert st["twists"] == {"A": "followed-home", "B": "loop"}
+    assert s["parts"]["part1"]["audio"][-1]["until"] == 5.5
+    assert not [p for p in story.variety_problems(s, story.recent_stories(s)) if "look" in p or "camera" in p]
+finally:
+    story.recent_stories = orig_recent
+print("vary self-check: OK")

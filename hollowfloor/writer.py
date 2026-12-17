@@ -182,10 +182,41 @@ def _add_beats(raw, most=22):
     return "".join(out).strip()
 
 
+def _vary(s):
+    """Mechanical slips fixed by code before the gate (they made every idea fail on 2026-12-16): a look or camera+pacing
+    reused from the story before, a misspelled twist kind, a buzz/footsteps with no end. Only how the video is shot
+    changes here; a twist that is really reused still goes back to the writer."""
+    import difflib, hashlib
+    st = s.setdefault("style", {})
+    recent = [r.get("style") or {} for r in story.recent_stories(s)]
+    pick = lambda opts, avoid: next((o for o in sorted(opts, key=lambda o: hashlib.sha1(f"{s.get('slug')}{o}".encode()).hexdigest())
+                                     if o not in avoid), None)
+    looks = CONFIG.get("looks", {})
+    if looks and (st.get("look") not in looks or st.get("look") in [r.get("look") for r in recent[-2:]]):
+        st["look"] = pick(looks, {r.get("look") for r in recent[-2:]}) or st.get("look")
+    for k in ("camera", "pacing"):
+        if st.get(k) not in CONFIG["styles"][k]:
+            st[k] = pick(CONFIG["styles"][k], set())
+    if recent and (st.get("camera"), st.get("pacing")) == (recent[-1].get("camera"), recent[-1].get("pacing")):
+        st["pacing"] = pick(CONFIG["styles"]["pacing"], {st.get("pacing")})
+    kinds = list(CONFIG["styles"]["twist"])
+    for b, kind in list((st.get("twists") or {}).items()):
+        if kind not in kinds:
+            close = difflib.get_close_matches(str(kind).lower().replace(" ", "-"), kinds, n=1, cutoff=0.6)
+            if close:
+                st["twists"][b] = close[0]
+    for part in (s.get("parts") or {}).values():
+        for a in part.get("audio", []) if isinstance(part, dict) else []:
+            if a.get("type") in ("footsteps", "buzz") and "until" not in a and isinstance(a.get("t"), (int, float)):
+                a["until"] = round(a["t"] + (1.5 if a["type"] == "footsteps" else 2.5), 2)  # same as the audio default
+    return s
+
+
 def _repair(s, llm, con=None):
     """Gemini can't count words (parts land at 150-175 when 185+ is needed) and whole-story rewrites break other parts.
     Fix each part on its own: show it only that part's failed checks and its exact word count, keep a fix only if it is
     better. Beats are added by code."""
+    _vary(s)
     lo, hi = CONFIG["video"]["words_min"], CONFIG["video"]["words_max"]
     mid = (lo + hi) // 2 + 5
     cues = sorted(set(re.findall(r"w:([A-Za-z']+)", json.dumps(s.get("parts", {})))))
