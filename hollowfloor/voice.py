@@ -57,6 +57,25 @@ def _pitch(samples, factor):
         return sf.read(b, dtype="float32")[0]
 
 
+# voice treatments a cast member can ask for ("fx": "monster"); checked with Whisper to stay understandable
+VOICE_FX = {"monster": ("rubberband=pitch=0.85,asplit=3[a][b][w];"
+                        "[b]rubberband=pitch=0.5,tremolo=f=28:d=0.5,lowpass=f=450,volume=0.5[c];"  # a growl an octave under him
+                        "[w]afftfilt=real='hypot(re,im)*cos((random(0)*2-1)*3.14)':imag='hypot(re,im)*sin((random(1)*2-1)*3.14)'"
+                        ":win_size=512:overlap=0.75,highpass=f=1500,volume=0.3,adelay=60[d];"  # a whisper of the same words, a hair late
+                        "[a][c][d]amix=inputs=3:normalize=0,acompressor=threshold=0.1:ratio=4,"
+                        "aecho=0.8:0.5:38|95:0.25|0.12,highpass=f=50,alimiter=limit=0.9")}
+
+
+def _fx(samples, name):
+    if name not in VOICE_FX:
+        return samples
+    with tempfile.TemporaryDirectory() as d:
+        a, b = Path(d, "a.wav"), Path(d, "b.wav")
+        sf.write(a, samples, SR)
+        _ff("-i", str(a), "-af", VOICE_FX[name], str(b))
+        return sf.read(b, dtype="float32")[0]
+
+
 def _trim(x, thresh=0.01):
     """Cut leading/trailing silence so our own pauses control the pacing."""
     idx = np.where(np.abs(x) > thresh)[0]
@@ -140,6 +159,8 @@ def speak(script, out_wav, engine="kokoro", voice="am_michael", speed=0.92, rate
                             seg = _pitch(_kokoro_say(text, voice, speed * st["speed"]), kokoro_pitch)
                         else:
                             seg = _edge_say(text, voice, rate, pitch)
+                        if r and r.get("fx"):
+                            seg = _fx(seg, r["fx"])
                         seg = _trim(seg)
                         out.append(seg / max(1e-6, np.abs(seg).max()) * 0.9 * st["gain"])  # even loudness, then the mood's level
                         out.append(np.zeros(int(SR * (0.18 if who else 0.12)), np.float32))

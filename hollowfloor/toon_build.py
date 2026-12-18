@@ -28,7 +28,7 @@ REF = re.compile(r"^(?:L(\d+)(e?)|w:([\w']+)|(end))([+-]\d+(?:\.\d+)?)?$")
 def synth_lines(ep, work):
     """Each line in its speaker's voice; returns the joined track, line timings and word timings."""
     v = CONFIG["voice"]
-    roles = {who: {"voice": c.get("voice", "am_liam"), "speed": c.get("speed", 1.0), "pitch": c.get("pitch", 1.0)} for who, c in ep["cast"].items()}
+    roles = {who: {"voice": c.get("voice", "am_liam"), "speed": c.get("speed", 1.0), "pitch": c.get("pitch", 1.0), **({"fx": c["fx"]} if c.get("fx") else {})} for who, c in ep["cast"].items()}
     clips, timeline, words, t = [], [], [], 0.35
     for i, ln in enumerate(ep["lines"]):
         mood = f"[{ln['mood']}] " if ln.get("mood") else ""

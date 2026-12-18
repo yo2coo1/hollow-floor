@@ -24,12 +24,15 @@ Part 2 starts where Part 1 ended (you by the way out, he holds them a few steps 
   doors {open, secs}          you reach the way out: open = burst through into light; shut = locked, it rattles
   caught {by, secs}           he lunges and catches you (a scare hit, red)
   black {secs}                the light goes out; lines can still be heard in the dark
+  flicker {secs, what, out}   the hall lamps (what: "lamps", default) or your flashlight ("light") stutter and buzz;
+                              out: true = the lamps die for good. The lamps also glitch when the monster appears, strobe
+                              while he closes in (he only moves while they are off) and die when he takes someone.
 """
 import random
 
 SECS = {"arrive": 1.3, "walk": 3.0, "stop": 0.8, "glance": 1.4, "sound": 2.6, "meet": 2.0, "clock": 0.0, "appear": 0.0,
         "flee": 4.5, "taken": 0.8, "look_hand": 1.4, "look_back": 1.6, "pause": 1.0,
-        "resume": 1.0, "pull": 2.0, "turn": 0.7, "doors": 1.6, "caught": 1.2, "black": 1.5}
+        "resume": 1.0, "pull": 2.0, "turn": 0.7, "doors": 1.6, "caught": 1.2, "black": 1.5, "flicker": 1.6}
 SIDE = {"left": -1, "right": 1}
 WALK, RUN, DOORS = 1.3, 4.3, 1.2  # m/s walking, m/s running, z of the way out
 
@@ -49,15 +52,19 @@ def sound_name(name):
 def screen(ep):
     """What the viewer sees before each spoken line, in plain words: for checking that every line fits the picture."""
     you, place = ep.get("you"), ep.get("place", {}).get("name", "the hall")
-    state = {"with": None, "held": None, "monster": "not seen yet", "moving": "standing", "dark": False, "facing": "down the hall"}
+    state = {"with": None, "held": None, "monster": "not seen yet", "moving": "standing", "dark": False, "facing": "down the hall",
+             "lamps": "a few old wall lamps glow dimly; one keeps buzzing and dipping"}
     out = []
     for b in ep.get("beats", []):
         d = b.get("do")
         if d is None:
             with_ = f"{state['with']} is right in front of you" if state["with"] else "nobody is with you"
             held = f"; the monster is holding {state['held']} by the shoulder" if state["held"] else ""
-            pic = state["dark"] if state["dark"] else f"{place} (a hall of wax figures on plinths behind ropes, both sides): you are {state['moving']}, facing {state['facing']}; {with_}{held}; the monster: {state['monster']}"
+            pic = state["dark"] if state["dark"] else f"{place} (a hall of wax figures on plinths behind ropes, both sides): you are {state['moving']}, facing {state['facing']}; the lamps: {state['lamps']}; {with_}{held}; the monster: {state['monster']}"
             out.append({"see": pic, "who": b.get("who"), "say": b.get("say", "")})
+            if state["lamps"].startswith("flickering"):  # a flicker is over after the line that reacts to it
+                state["lamps"] = "a few old wall lamps glow dimly; one keeps buzzing and dipping"
+            state["lamps"] = state["lamps"].replace("; your flashlight just stuttered", "")
             continue
         if d in ("arrive", "walk"):
             state["moving"] = "walking slowly with your flashlight"
@@ -71,10 +78,17 @@ def screen(ep):
             state["moving"], state["facing"] = "running for the way out" + (f", holding {state['with']}'s hand" if state["with"] else ", alone"), "the way out"
         elif d == "taken":
             state["held"], state["with"], state["monster"] = b.get("who"), None, "has caught them"
+            state["lamps"] = "dead: only your flashlight lights anything"
+        elif d == "flicker":
+            if b.get("what") == "light":
+                state["lamps"] = state["lamps"].split(";")[0] + "; your flashlight just stuttered"
+            else:
+                state["lamps"] = "dead: only your flashlight lights anything" if b.get("out") else "flickering, buzzing on and off"
         elif d == "look_back":
             state["moving"], state["facing"], state["monster"] = "standing still", "him", "a few steps away, staring at you"
         elif d == "resume":
-            state.update(held=b.get("who"), monster="a few steps away, staring at you", moving="standing still by the way out", facing="him")
+            state.update(held=b.get("who"), monster="a few steps away, staring at you", moving="standing still by the way out", facing="him",
+                         lamps="dead: only your flashlight lights anything")
         elif d == "pull":
             state["with"], state["held"], state["monster"] = state["held"], None, "right behind you"
         elif d == "turn":
@@ -83,7 +97,7 @@ def screen(ep):
             if b.get("open", True):
                 state["dark"] = "the screen is black: you got out through the exit doors (only voices)"
             else:
-                state["moving"] = "at the doors, which are locked"
+                state["moving"], state["facing"] = "with your back against the locked doors", "back down the hall, your light on the monster"
         elif d == "caught":
             state["dark"] = "the screen is black: the monster caught you (only voices)"
         elif d == "black":
@@ -144,11 +158,25 @@ def stage(ep, timeline):
     """Pass 2: everything in seconds, from the voiced line timings. Returns (pov, sound, overlay)."""
     rng = random.Random(ep.get("salt", 0))
     cam, beats, place = _Cam(), ep["beats"], ep.get("place", {})
-    pov = {"beam": [[0, 0]], "fx": [], "jolts": [], "leftHand": [[0, "none"]], "stage": {}, "moves": [], "faces": [], "grabs": [],
+    pov = {"lamps": [[0, 1]], "beam": [[0, 0]], "fx": [], "jolts": [], "leftHand": [[0, "none"]], "stage": {}, "moves": [], "faces": [], "grabs": [],
            "reach": {}, "fear": {}, "shake": [[0, 0.05]]}
     cues, clock = [], [[0, place.get("name", ""), place.get("time", "")]]
     t, li, partner, pos, walk_from = 0.0, 0, None, {}, None
     monster, pending_face, last_say, held = None, None, None, None
+
+    def stutter(key, t0, t1, end=1, zaps=True):  # quick on/off steps from t0 to t1, then `end`; a zap each time it catches
+        k, on = t0, 0
+        while k < t1:
+            pov[key].append([round(k, 3), on if key == "beam" else (0.15 if not on else 1)])
+            if on and zaps and key == "lamps":
+                cues.append({"name": "lamp_zap", "t": round(k, 3), "gain": 0.35})
+            k += rng.uniform(0.06, 0.12) if on else rng.uniform(0.05, 0.22)
+            on = 1 - on
+        pov[key].append([round(t1, 3), end])
+        if key == "lamps":
+            cues.append({"name": "lamp_hum", "t": round(t0, 3), "gain": 0.45})
+        else:
+            cues.append({"name": "flashlight_click", "t": round(t0, 3), "gain": 0.5})
 
     def glances(t0, t1):  # looking at things while walking: alternate sides, now and then
         s = rng.choice([-1, 1])
@@ -228,6 +256,7 @@ def stage(ep, timeline):
             cam.look[0] = [0.0, 0, 7]
             cam.yaw, cam.pitch = 0, 7
             pov["beam"] = [[0, 1]]
+            pov["lamps"] = [[0, 0]]  # the lamps died when he took them
             pov["stage"][by] = {"at": [0.35, round(DOORS - 3.6, 2)]}
             pov["stage"][who] = {"at": [0.0, round(DOORS - 3.2, 2)]}
             pov["grabs"].append({"who": who, "by": by, "t": 0})
@@ -270,6 +299,8 @@ def stage(ep, timeline):
             else:
                 cues += [{"name": "door_shut", "t": round(t + 0.3, 3), "gain": 0.8}, {"name": "knock", "t": round(t + 0.8, 3), "gain": 0.6}]
                 pov["jolts"] += [round(t + 0.3, 3), round(t + 0.8, 3)]
+                cam.heading += 180  # back to the doors: you spin round and put the light on him (never a dark door for the rest)
+                cam.turn(t + s - 0.3, cam.heading, 4, 0.5)
         elif d == "caught":  # he lunges at you
             by = b.get("by", monster)
             cam.stop(t)
@@ -285,6 +316,15 @@ def stage(ep, timeline):
             pov["shake"].append([hit, 0.35])
         elif d == "black":
             pov["fx"].append({"type": "black", "t": round(t, 3), "dur": 0.6})
+        elif d == "flicker":
+            if b.get("what") == "light":
+                stutter("beam", t + 0.1, t + s - 0.2, 1)
+                pov["jolts"].append(round(t + 0.15, 3))
+            else:
+                out = bool(b.get("out"))
+                stutter("lamps", t + 0.1, t + s - (0.5 if out else 0.2), 0 if out else 1)
+                if out:
+                    cues.append({"name": "lamps_die", "t": round(t + s - 0.6, 3), "gain": 0.6})
         elif d == "clock":
             clock.append([round(t, 3), place.get("name", ""), b["time"]])
         elif d == "appear":
@@ -294,6 +334,7 @@ def stage(ep, timeline):
             px, pz = pos.get(partner, (0, cam.z(t) - 1.5))
             mz = round(pz - 20, 2)
             pov["stage"][who] = {"at": [0.9, mz], "hide": [[0, 1], [ta, 0]]}
+            stutter("lamps", round(ta - 0.55, 3), ta, 1)  # the lights glitch, and when they catch, he is there
             monster = who
             pos[who] = (0.9, mz, ta)
             pov["shake"].append([ta, 0.2])
@@ -329,8 +370,13 @@ def stage(ep, timeline):
             who, by = b.get("who", partner), b.get("by", monster)
             px, pz = pos[who]
             mx, mz, ta = pos[by]
-            pov["moves"].append({"who": by, "t0": ta, "t1": round(t, 3), "to": [0.9, round(pz - 0.7, 2)], "run": True, "ease": False})
-            cues.append({"name": "step_wood", "t": round(ta + 0.1, 3), "until": round(t, 3), "every": 0.34, "gain": 0.55, "pitch": 0.7})
+            n_j = max(3, min(7, int((t - ta) / 0.9)))  # he only moves in the dark: the lamps drop out, and each time he is closer
+            pov["moves"].append({"who": by, "t0": ta, "t1": round(t, 3), "to": [0.9, round(pz - 0.7, 2)], "jumps": n_j})
+            for j in range(1, n_j + 1):
+                tj = ta + (t - ta) * j / n_j
+                pov["lamps"] += [[round(tj - 0.16, 3), 0], [round(tj + 0.1, 3), 1]] if j < n_j else [[round(tj - 0.16, 3), 0]]
+                cues += [{"name": "lamp_zap", "t": round(tj + 0.1, 3), "gain": 0.3}, {"name": "wax_creak", "t": round(tj - 0.12, 3), "gain": 0.55}]
+            cues.append({"name": "lamps_die", "t": round(t - 0.3, 3), "gain": 0.5})
             pov["grabs"].append({"who": who, "by": by, "t": round(t, 3)})
             pov["jolts"].append(round(t, 3))
             pov["leftHand"] += [[round(t, 3), "none"], [round(t + 0.55, 3), "empty"]]
@@ -359,6 +405,7 @@ def stage(ep, timeline):
     far = min([v[1] for v in (s["at"] for s in pov["stage"].values())] + [w[2] for w in cam.walk])
     pov["setOpts"] = {"length": max(50, int(-far) + 6)}
     pov["jolts"] = sorted(pov["jolts"])
+    pov["lamps"] = sorted(pov["lamps"], key=lambda k: k[0])
     sound = {"beds": place.get("beds", ["bed_room"]), "surface": place.get("surface", "step_tile"), "step_gain": 0.3, "cues": cues}
     overlay = {"clock": clock}
     if ep.get("choice"):

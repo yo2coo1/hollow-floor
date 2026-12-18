@@ -59,7 +59,7 @@ Rules:
 - One place for all three parts (the camera never leaves it): the place kinds the renderer has are
   {CONFIG.get('pov', {}).get('places', ['museum'])} (museum = a long abandoned WAX MUSEUM hall at night:
   life-size wax figures on plinths behind red velvet ropes on both sides, a red carpet runner, tiled floor, green walls,
-  dead brass wall lamps, dust sheets, cobwebs, night windows, a dark far end; the exit doors are behind you. Only these
+  old brass wall lamps (most dead, a few dim ones that buzz and stutter), dust sheets, cobwebs, night windows, a dark far end; the exit doors are behind you. Only these
   things exist: no paintings, frames, desks, shelves, keys, levers, panels, stairs or other rooms). Give it a story name
   for the clock ("WAX MUSEUM", "MADAME VEIL'S WAX HALL"); the monster is one of the wax figures come alive.
 """
@@ -77,7 +77,7 @@ premise, idea, outline, you, place, cast, parts with beats, choices, titles, thu
 Idea: {json.dumps(idea)}
 Cast: "you" is always voice "am_liam" with sub "#ffffff" and NO look (you have no body on screen). One or two other people:
 voice from {VOICES}, a caption colour "sub" (not white or red), a "look" {{top, pants, hair, hairStyle one of {HAIR}, skin}}
-in hex colours and optional "dress": true. The monster: {{"voice": "am_onyx", "pitch": 0.8, "sub": "#ff4a4a", "kind": "monster"}}.
+in hex colours and optional "dress": true. The monster: {{"voice": "am_onyx", "pitch": 0.8, "fx": "monster", "sub": "#ff4a4a", "kind": "monster"}}.
 Length: every part must last {62}-{75} seconds. Each spoken word is about
 0.31 s; silent beats (walk, sound, meet, flee...) take their seconds. Part 1 is about 75-95 spoken words plus ~30 s of
 silent beats; a Part 2 needs MORE: about 14-18 lines (130-160 words) plus 15-25 s of silent beats (pause, glance, sound, walk,
@@ -90,7 +90,9 @@ Choice labels are what the vote buttons say: 1-3 words each ("SAVE HER", "RUN").
 beats can SHOW in Part 2 (pull them free, run for the way out, go back, stay and talk, open or try the doors).
 Every line must fit what is on screen at that moment: after "taken"/"resume" the monster holds that person a few steps
 in front of you until "pull"; while held they can only plead or warn from there; after "flee" you are running; after
-"doors" open or "black" the screen is dark (voices only). Never mention objects the place doesn't have (no shelves,
+"doors" open or "black" the screen is dark (voices only). Lamps: in Part 1 a few dim lamps are ON (never say they are all off) until "taken", when they die; in Part 2 only your
+flashlight lights the hall. A line about the lamps or your light acting up goes right after a "flicker" beat
+("what": "light" for the flashlight). Never mention objects the place doesn't have (no shelves,
 keys, levers, panels). The monster never asks the vote question; "question" is shown on the vote card.
 The two Part 1 titles (A and B) must be different. Titles under 60 characters ending "(Part 1)" / "(Part 2)"; thumbs 2-4 words; 3-5 hashtags; caption ends with the vote question.
 Never use these words anywhere (the content filter rejects them): {story.BANNED}.

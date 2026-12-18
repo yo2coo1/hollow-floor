@@ -15,6 +15,8 @@
 //   lines: [{ who, t0, t1, words: [{ w, t0, t1 }] }], env: [0..1 per frame], envFps,
 //   grabs: [{ who, by, t }],            `by` takes `who` by the shoulder from time t (who then moves with by)
 //   fx: [{ t, type: 'flash'|'red', dur }]
+//   lamps: [[t, 0..1]],                 the hall's lamps (stepped): 1 on, 0 dead; the director writes flicker as quick steps
+//   moves[].jumps: n                    move in n sudden jumps instead of a smooth slide (the wax one, in the dark)
 // }
 import * as THREE from 'three';
 import { character, act, pose, mesh, mat, rbox, canvasTex, texPlane } from '/render/toon/toon.js';
@@ -82,12 +84,12 @@ function museum({ length = 50 } = {}) {
   for (let z = -2; z > endZ + 2; z -= 8) { const win = texPlane(0.9, 1.25, night, { emissive: 0.9 }); win.rotation.y = -Math.PI / 2; win.position.set(W / 2 - 0.01, 2.35, z); g.add(win); }
 
   // sconces: brass + glowing shade (lights are added by the caller, few for speed)
-  const lamps = []; let n = 0;
+  const lamps = [], shades = []; let n = 0;
   for (let z = 0; z > endZ + 2; z -= 6) for (const s of [-1, 1]) {
     const lit = n++ % 3 === 0;   // only every third sconce still works
     const shade = mesh(new THREE.CylinderGeometry(0.09, 0.16, 0.2, 20), lit ? '#ffd690' : '#6b604c', lit ? { emissive: '#ffb851', outline: 0.004 } : { outline: 0.004 });
     shade.position.set(s * (W / 2 - 0.12), 2.45, z - (s > 0 ? 3 : 0)); g.add(shade);
-    if (lit) lamps.push(shade.position.clone().add(V(-s * 0.35, -0.1, 0)));
+    if (lit) { shade.material = shade.material.clone(); shades.push(shade); lamps.push(shade.position.clone().add(V(-s * 0.35, -0.1, 0))); }
   }
   // cobwebs in the top corners: thin pale threads fanning out from the corner
   const web = new THREE.LineBasicMaterial({ color: '#cfd3d8', transparent: true, opacity: 0.55 });
@@ -119,7 +121,7 @@ function museum({ length = 50 } = {}) {
   }
   // a fallen rope post lying across the tiles
   const fallen = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 12), '#a88a45'); fallen.rotation.set(0, 0.4, Math.PI / 2); fallen.position.set(1.1, 0.05, -9.4); g.add(fallen);
-  return { group: g, lamps, spots, bg: '#070912', fog: ['#0b0f1e', 7, 30] };
+  return { group: g, lamps, shades, spots, bg: '#070912', fog: ['#0b0f1e', 7, 30] };
 }
 
 // wax figures on the plinths: varied period clothes, stiff poses, never tall or in a black suit (that's the monster)
@@ -149,11 +151,15 @@ function person(look, { dress = false, scale = 1.36 } = {}) {
 
 // the tall one: impossibly tall and thin, black suit, grey wax skin, a long melted smile
 function tallOne() {
-  const skin = '#aaa498';
+  const skin = '#b5ad9b';
   const c = character({ top: '#121217', pants: '#121217', skin, hair: '#151518', hairStyle: 'short', eye: '#050505', shoes: '#0b0b0d' });
   c.root.scale.set(1.05, 2.05, 1.05);   // ~2.6 m and thin
   c.headG.scale.set(1.0, 0.62, 1.0);    // undo most of the stretch on the head, keep it a little long
-  for (const e of c.eyes) { e.socket.scale.setScalar(0.78); e.socket.children[0].material = mat('#c9c2a6'); e.pupil.scale.setScalar(0.4); }
+  // hollow black eyes with a pin-point of cold light in each (bloom makes them glow in the dark)
+  for (const e of c.eyes) { e.socket.scale.setScalar(0.95); e.socket.children[0].material = mat('#08070a', { roughness: 1 }); e.pupil.material = mat('#fff4d6', { emissive: '#fff1c4', emissiveIntensity: 3 }); }
+  for (const a of c.arms) a.shoulder.scale.set(0.9, 1.3, 0.9);   // arms too long for him, hands hanging past the knees
+  // cracks in the wax: thin dark seams over the brow and down one cheek
+  for (const [x, y, r, l] of [[-0.03, 0.1, 0.5, 0.09], [0.05, 0.12, -0.3, 0.07], [0.085, -0.02, 0.15, 0.1]]) { const k = mesh(new THREE.BoxGeometry(0.006, l, 0.006), '#3b342c', { outline: 0, shadow: false }); k.position.set(x, y, 0.14); k.rotation.z = r; c.headG.add(k); }
   for (const b of c.brows) { b.b.material = mat('#1a1a1e'); b.b.scale.set(1.6, 1.5, 1.6); }   // heavy brows, set angry in update()
   // the long melted smile: a wide black crescent, ends sinking into the cheeks, grey wax drips running off it
   const grin = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.024, 10, 40, Math.PI), mat('#0a0405'));
@@ -216,10 +222,11 @@ export function buildPov(spec, aspect) {
   const set = museum(spec.setOpts || {});
   scene.background = new THREE.Color(set.bg); scene.fog = new THREE.Fog(...set.fog); scene.add(set.group);
   // bright toy-diorama light: cool sky fill + warm bounce, a few warm sconce lights, the flashlight on top
-  scene.add(new THREE.HemisphereLight('#a9b6e0', '#6a4a36', spec.ambient ?? 0.9));
+  const amb = new THREE.HemisphereLight('#a9b6e0', '#6a4a36', spec.ambient ?? 0.9); scene.add(amb);
   const moon = new THREE.DirectionalLight('#9fb4ff', 0.55); moon.position.set(6, 8, 2); scene.add(moon);
-  if (spec.endLight !== false) { const l = new THREE.PointLight('#ffc27a', 2.5, 16, 1.2); l.position.set(0, 2.6, -38); scene.add(l); }   // the last working lamp, by the far door
-  for (const p of set.lamps) { const l = new THREE.PointLight('#ffcf8f', 2.2, 7, 1.4); l.position.copy(p); scene.add(l); }
+  const lampL = [];   // [light, full intensity]
+  if (spec.endLight !== false) { const l = new THREE.PointLight('#ffc27a', 2.5, 16, 1.2); l.position.set(0, 2.6, -38); scene.add(l); lampL.push([l, 2.5]); }   // the last working lamp, by the far door
+  for (const p of set.lamps) { const l = new THREE.PointLight('#ffcf8f', 2.2, 7, 1.4); l.position.copy(p); scene.add(l); lampL.push([l, 2.2]); }
 
   const figs = [];
   set.spots.forEach((sp, i) => {
@@ -255,7 +262,7 @@ export function buildPov(spec, aspect) {
     let p = info[who].home.slice(), moving = null;
     for (const m of (spec.moves || []).filter(m => m.who === who)) {
       if (t >= m.t1) p = m.to.slice();
-      else if (t >= m.t0) { const k = (t - m.t0) / (m.t1 - m.t0), e = m.ease === false ? k : smooth(k); p = [p[0] + (m.to[0] - p[0]) * e, p[1] + (m.to[1] - p[1]) * e]; moving = m; break; }
+      else if (t >= m.t0) { let k = (t - m.t0) / (m.t1 - m.t0); if (m.jumps) k = Math.floor(k * m.jumps) / m.jumps; const e = m.ease === false || m.jumps ? k : smooth(k); p = [p[0] + (m.to[0] - p[0]) * e, p[1] + (m.to[1] - p[1]) * e]; moving = m; break; }
     }
     return { p, moving };
   };
@@ -304,6 +311,15 @@ export function buildPov(spec, aspect) {
     }
     beam.intensity = step(spec.beam, t, 1) ? (spec.beamPower ?? 14) : 0; A.lens.visible = beam.intensity > 0; A.cone.visible = beam.intensity > 0; glow.intensity = beam.intensity ? 0.25 : 0;
 
+    // ---- the lamps: the story's power level, and one sconce that never quite stops stuttering
+    const power = step(spec.lamps, t, 1);
+    lampL.forEach(([l, full], i) => {
+      const idle = i === 1 && Math.sin(t * 2.1) > 0.82 && Math.sin(t * 37) > 0 ? 0.25 : 1;   // a short buzzing dip every few seconds
+      l.intensity = full * power * idle; const sh = set.shades[i - (spec.endLight !== false ? 1 : 0)];
+      if (sh) sh.material.emissiveIntensity = power * idle;
+    });
+    amb.intensity = (spec.ambient ?? 0.9) * (0.22 + 0.78 * power); moon.intensity = 0.55 * (0.35 + 0.65 * power);   // the room's fill dies with its lamps: then only your beam and the night windows
+
     // ---- the cast
     const line = speaking(t);
     for (const [who, c] of Object.entries(C).sort((a, b) => (spec.cast[b[0]].kind === 'monster') - (spec.cast[a[0]].kind === 'monster'))) {
@@ -332,11 +348,14 @@ export function buildPov(spec, aspect) {
         round = !!w && /^[^aei]*[ouw][^aei]*$/i.test(w.w.replace(/[^a-z]/gi, ''));
       }
       const fear = c === C.monster ? 0 : (spec.fear?.[who] ?? 0.8);
-      act(c, t, { look: camPos.clone(), talk, fear, blinkSeed: i.seed, walkPhase: moving ? t * (moving.run ? 14 : 8) : null });
+      act(c, t, { look: camPos.clone(), talk, fear, blinkSeed: i.seed, walkPhase: moving && !moving.jumps ? t * (moving.run ? 14 : 8) : null });
       if (who in (spec.reach || {}) && t >= spec.reach[who]) { const a = c.arms[0]; a.shoulder.rotation.x = -1.3; a.elbow.rotation.x = -0.2; }
       if (spec.cast[who].kind === 'monster') {   // fixed grin, stiff jerky stride
         c.mouth.scale.set(1.6, 0.15 + talk * 0.7, 0.5);
         for (const b of c.brows) { b.b.rotation.z = Math.PI / 2 + b.s * 0.45; b.b.position.y = 0.1; }   // angry
+        for (const e of c.eyes) { e.pupil.scale.setScalar(0.45); e.lid.visible = false; }   // no lids: the hollows never blink
+        const tw = Math.floor(t / 0.7), r = Math.sin(tw * 12.9898) * 43758.5453 % 1;   // the head snaps to a new tilt now and then, wrong-angled
+        c.headG.rotation.z = (Math.abs(r) > 0.55 ? Math.sign(r) * 0.38 : 0.12) + Math.sin(t * 40) * 0.01;
         const held = (spec.grabs || []).find(g => g.by === who && t >= g.t && !(t >= g.until));
         if (held) { const a = c.arms[0]; a.shoulder.rotation.x = -0.6; a.shoulder.rotation.z = -0.4; a.elbow.rotation.x = -0.25; }   // hand on her shoulder
       } else if (round) c.mouth.scale.x *= 0.6;
