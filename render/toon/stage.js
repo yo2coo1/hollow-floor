@@ -30,7 +30,7 @@ function lerpKf(kf, t, def = 0) {
 function signMesh(lines) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 320; const g = c.getContext('2d');
   g.fillStyle = '#f6f4ec'; g.fillRect(0, 0, 256, 320); g.fillStyle = '#16151b'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const n = lines.length; lines.forEach((l, i) => { g.font = `${l.length > 5 ? 52 : 74}px 'HF Brand'`; g.fillText(l, 128, 320 * (i + 1) / (n + 1)); });
+  const n = lines.length; lines.forEach((l, i) => { let px = l.length > 5 ? 52 : 74; g.font = `${px}px 'HF Brand'`; const w = g.measureText(l).width; if (w > 170) { px = Math.floor(px * 170 / w); g.font = `${px}px 'HF Brand'`; } g.fillText(l, 128, 320 * (i + 1) / (n + 1)); });
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   return new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.38), new THREE.MeshBasicMaterial({ map: tex, color: '#b9b9c4' }));
 }

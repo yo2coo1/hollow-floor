@@ -67,7 +67,8 @@ function clueCard(ctx, cards, t, W, H) {
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fillStyle = c.iconColor || '#ff6b9a'; ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#17151d'; ctx.font = `${Math.round(r * 1.2)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(c.icon || '!', cx, cy + 1);
   ctx.textAlign = 'left'; ctx.font = `${Math.round(h * 0.17)}px ${FONT}`; ctx.fillText(c.title, cx + r * 1.7, cy);
-  const big = Math.round(h * 0.27); ctx.font = `${big}px ${FONT}`; const ty = h * 0.68;
+  let big = Math.round(h * 0.27); ctx.font = `${big}px ${FONT}`; const ty = h * 0.68;
+  const need = ctx.measureText(c.text + ' ' + (c.key || '')).width, room = w * 0.9; if (need > room) { big = Math.floor(big * room / need); ctx.font = `${big}px ${FONT}`; }  // long cards shrink to fit
   ctx.fillText(c.text + ' ', w * 0.05, ty);
   if (c.key) { ctx.fillStyle = '#e0242b'; ctx.fillText(c.key, w * 0.05 + ctx.measureText(c.text + ' ').width, ty); }
   ctx.restore();
