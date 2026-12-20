@@ -69,11 +69,9 @@ check("Agent Reach (Instagram research)", lambda: "WAIT: laptop only by design (
 
 if "--render" in sys.argv:
     def render():
-        from hollowfloor import build, qc  # noqa: E402
+        from hollowfloor import pov_build, qc  # noqa: E402
         out = ROOT / "out/toolcheck.mp4"
-        build.build(ROOT / "scenes/test_hallway_voiced.json", "[tense] My boss gave me one rule for the night shift. Never open the last door. "
-                    "[pause] [scared] Tonight, I heard knocking. From the other side. [pause] Then the lights started blinking... "
-                    "[scare] [panic] And it opened!", str(out))
+        pov_build.selftest(out)
         r = qc.check(out, out.with_suffix(""))
         return "gate: pass" if r["ok"] else "gate flags (expected on a short clip): " + "; ".join(r["problems"])[:150]
     check("render + voice + sound + gate (test clip)", render)

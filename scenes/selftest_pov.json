@@ -1,0 +1,74 @@
+{
+ "you": "me",
+ "salt": 3,
+ "cast": {
+  "me": {
+   "voice": "am_liam"
+  },
+  "her": {
+   "voice": "af_nicole",
+   "look": {}
+  },
+  "monster": {
+   "voice": "am_onyx",
+   "kind": "monster"
+  }
+ },
+ "beats": [
+  {
+   "do": "arrive"
+  },
+  {
+   "who": "me",
+   "mood": "tense",
+   "say": "First night here."
+  },
+  {
+   "do": "walk",
+   "secs": 3
+  },
+  {
+   "do": "sound",
+   "name": "scrape",
+   "side": "right"
+  },
+  {
+   "who": "me",
+   "mood": "tense",
+   "say": "Hello?"
+  },
+  {
+   "do": "meet",
+   "who": "her",
+   "side": "left"
+  },
+  {
+   "who": "her",
+   "mood": "scared",
+   "say": "It is coming for us."
+  },
+  {
+   "do": "appear",
+   "who": "monster",
+   "on": "time"
+  },
+  {
+   "who": "her",
+   "mood": "scared",
+   "say": "Run!"
+  },
+  {
+   "do": "flee",
+   "secs": 2
+  }
+ ],
+ "place": {
+  "kind": "hospital"
+ },
+ "overlay": {
+  "choice": {
+   "a": "A: STAY",
+   "b": "B: RUN"
+  }
+ }
+}

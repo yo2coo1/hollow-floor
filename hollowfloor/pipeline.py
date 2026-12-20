@@ -47,12 +47,11 @@ def platform_ready(con, pf):
     stop = db.kv_get(con, f"stop:{pf}")
     if stop:
         return False, f"stopped: {stop}"
-    need = {"youtube": "YOUTUBE_REFRESH_TOKEN", "tiktok": "TIKTOK_REFRESH_TOKEN", "instagram": "INSTAGRAM_ACCESS_TOKEN"}[pf]
+    need = {"youtube": "YOUTUBE_REFRESH_TOKEN", "tiktok": "TIKTOK_REFRESH_TOKEN"}[pf]
     if secret(need):
         return True, ""
     return False, {"youtube": "YouTube not connected yet",
-                   "tiktok": "TikTok account and Content Posting API approval pending (after 25 Nov)",
-                   "instagram": "Instagram account and API review pending (after 25 Nov)"}[pf]
+                   "tiktok": "TikTok account and Content Posting API approval pending (after 25 Nov)"}[pf]
 
 
 # ---------------------------------------------------------------- review period
@@ -241,7 +240,7 @@ def send_for_review(con, vid, sid, s, key, when, now):
         send_fyi(v, key, s, sid, when, now)
         return
     yt, tt = metadata.post_text(s, key, "youtube", sid), metadata.post_text(s, key, "tiktok", sid)
-    lines = f"**YouTube / Instagram (A/B {yt['variant']}):** {yt['title']}\n**TikTok ({tt['variant']}):** {tt['title']}"
+    lines = f"**YouTube (A/B {yt['variant']}):** {yt['title']}\n**TikTok ({tt['variant']}):** {tt['title']}"
     out = storage.ensure(v["file_path"], v["artifact"])
     thumbs = [out.with_name(f"{key}_thumbA.jpg"), out.with_name(f"{key}_thumbB.jpg")]
     when_local = when.astimezone(TZ).strftime("%a %d %b, %H:%M") + f" ({S['timezone']})"
@@ -311,10 +310,6 @@ def step_post(con, now, dry_run=False):
                 pid = youtube.retry(tiktok.upload, storage.ensure(p["file_path"], p["artifact"]), p["caption"],
                                     private=P.get("tiktok_private", True))
                 url = f"tiktok://publish/{pid}"
-            elif p["platform"] == "instagram":
-                from . import instagram
-                mid = youtube.retry(instagram.upload, storage.ensure(p["file_path"], p["artifact"]), p["caption"])
-                url = f"instagram://media/{mid}"
             con.execute("UPDATE posts SET status='posted', posted_at=?, url=?, platform_post_id=?, attempts=attempts+1, error=NULL WHERE id=?",
                         (iso(now), url, url.rsplit("/", 1)[-1], p["id"]))
             public = not (p["platform"] == "youtube" and P.get("youtube_privacy", "private") != "public")
@@ -397,8 +392,7 @@ def _part1_link(con, p):
 def step_votes(con, now, comment_fetch=None):
     """16 h after Part 1: count votes, pick the branch, render that Part 2, schedule it 24 h after Part 1."""
     from . import youtube
-    from . import instagram
-    fetch = comment_fetch or {"youtube": youtube.comments, "instagram": instagram.comments}
+    fetch = comment_fetch or {"youtube": youtube.comments}
     rows = con.execute("SELECT s.id, s.winning_choice, MIN(p.posted_at) AS first FROM stories s JOIN videos v ON v.story_id=s.id AND v.part=1 "
                        "JOIN posts p ON p.video_id=v.id AND p.status='posted' WHERE s.status != 'retired' AND (s.winning_choice IS NULL OR NOT EXISTS (SELECT 1 FROM videos v2 WHERE v2.story_id=s.id AND v2.part=2)) GROUP BY s.id").fetchall()
     for r in rows:
@@ -518,13 +512,11 @@ def step_tokens(con, now):
 
 def weekly(con, now):
     """Weekly learning report + a self-test of every step except real posting (section 16)."""
-    from . import analytics, build
+    from . import analytics, pov_build
     report = analytics.weekly_report(con)
     probs = []
     try:
-        r = build.build(ROOT / "scenes/test_hallway_voiced.json",
-                        "My boss gave me one rule for the night shift. Never open the last door. [pause] Tonight, I heard knocking. "
-                        "From the other side. [pause] Then the lights started blinking... [scare] And it opened.", str(ROOT / "out/selftest.mp4"))
+        pov_build.selftest(ROOT / "out/selftest.mp4")
         probs += technical_check(ROOT / "out/selftest.mp4", min_len=8)  # the self-test clip is deliberately short
     except Exception as e:
         probs.append(f"render failed: {e}")
@@ -616,10 +608,8 @@ if __name__ == "__main__":
     if cmd == "needs-render":
         print("true" if needs_render(db.connect(), utcnow()) else "false"); sys.exit(0)
     if cmd == "selftest":  # render the short test clip only (cloud check of voice + renderer; posts and saves nothing)
-        from . import build
-        build.build(ROOT / "scenes/test_hallway_voiced.json", "[tense] My boss gave me one rule for the night shift. Never open the last door. "
-                    "[pause] [scared] Tonight, I heard knocking. From the other side. [pause] Then the lights started blinking... "
-                    "[scare] [panic] And it opened!", str(ROOT / "out/selftest.mp4"))
+        from . import pov_build
+        pov_build.selftest(ROOT / "out/selftest.mp4")
         probs = technical_check(ROOT / "out/selftest.mp4", min_len=8)
         storage.stage([ROOT / "out/selftest.mp4"])  # goes through the encrypted artifact upload, so that path is tested too
         print("selftest:", probs or "OK"); sys.exit(1 if probs else 0)

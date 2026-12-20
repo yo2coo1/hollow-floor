@@ -126,3 +126,8 @@ def build(ep_path, out_mp4, scale=1.0, still=None):
 if __name__ == "__main__":
     import sys
     print(build(sys.argv[1], sys.argv[2], *( [float(sys.argv[3])] if len(sys.argv) > 3 else [])))
+
+
+def selftest(out_mp4):
+    """The short POV clip the cloud self-test, the weekly check and toolcheck render (a stand-in for a real story)."""
+    return build(ROOT / "scenes/selftest_pov.json", out_mp4)

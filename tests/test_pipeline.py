@@ -42,10 +42,10 @@ T = datetime(2026, 12, 1, 13, 0, tzinfo=timezone.utc)  # 08:00 New York
 clock = {"now": T}
 pipeline.utcnow = lambda: clock["now"]
 pipeline.P["youtube_privacy"] = "public"  # this test covers cloud posting, not the hand-posting stopgap
-pipeline.PLATFORMS = ["youtube", "tiktok", "instagram"]  # covers all three whatever the live config is
+pipeline.PLATFORMS = ["youtube", "tiktok"]  # covers both whatever the live config is
 pipeline.S["hold_new_part1"] = False  # the test plans new Part 1s whatever the live setting is
 pipeline.S["review_period_days"] = 14  # the test covers the review flow whatever the live setting is
-for _k in ("TIKTOK_REFRESH_TOKEN", "INSTAGRAM_ACCESS_TOKEN"):
+for _k in ("TIKTOK_REFRESH_TOKEN",):
     os.environ.pop(_k, None)  # a local .env may hold test logins; this test expects both platforms not connected
 pipeline.S["post_times_local"] = ["12:00", "17:00", "21:00"]  # the test expects 3 slots whatever the live pace is
 con = db.connect()
@@ -55,7 +55,7 @@ q = lambda sql, *a: con.execute(sql, a).fetchall()
 assert pipeline.tick(dry_run=True)
 assert len(made) == 3 and len(reviews) == 3, (made, reviews)
 assert len(q("SELECT * FROM posts WHERE status='queued' AND platform='youtube'")) == 3
-assert len(q("SELECT * FROM posts WHERE status='blocked' AND platform IN ('tiktok','instagram')")) == 6  # blocked, not lost
+assert len(q("SELECT * FROM posts WHERE status='blocked' AND platform = 'tiktok'")) == 3  # blocked, not lost
 
 # 2) nothing posts without approval, even when due
 clock["now"] = T + timedelta(hours=5, minutes=5)   # 13:05 local, first slot passed
