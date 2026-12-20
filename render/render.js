@@ -57,7 +57,7 @@ export async function render(scenePath, outPath, { scale = 1, audio = null, stil
     if (w > 0) { br = await launch(); extra.push(br); }
     const page = await br.newPage();
     page.on('pageerror', e => console.error('page error:', e.message));
-    await page.goto(`http://127.0.0.1:${srv.address().port}/render/page.html`);
+    await page.goto(`http://127.0.0.1:${srv.address().port}/render/${spec.engine === 'toon' ? 'toon/page.html' : 'page.html'}`);
     await page.waitForFunction('window.HF_READY === true');
     await page.evaluate((s, w, h) => window.HF.load(s, w, h), spec, W, H);
     return page;

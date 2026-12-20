@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>@font-face { font-family: 'HF Brand'; src: url('/render/fonts/ArchivoBlack-Regular.ttf'); }</style>
+<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }</script>
+<script type="module">
+// The toon renderer behind render.js (spec.engine === "toon"): same window.HF interface as render/page.html.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { buildToon } from '/render/toon/stage.js';
+import { drawToonOverlay } from '/render/toon/overlay.js';
+
+const Lens = { uniforms: { tDiffuse: { value: null }, k: { value: 0.22 }, aspect: { value: 9 / 16 }, t: { value: 0 }, flash: { value: 0 }, red: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float k, aspect, t, flash, red; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){
+      vec2 d = vUv - 0.5; d.x *= aspect; float r2 = dot(d, d);
+      vec2 s = d * (1.0 + k * r2) / (1.0 + k * (0.25 * aspect * aspect + 0.25)); s.x /= aspect;
+      vec3 c = texture2D(tDiffuse, 0.5 + s).rgb;
+      c *= 1.0 - 0.32 * smoothstep(0.15, 0.75, r2 * 2.2);
+      c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(1.4, 0.35, 0.3), red);   // scare: red wash
+      c += flash;                                                                     // scare: white flash
+      c += (h(vUv * 900.0 + fract(t * 7.13)) - 0.5) * 0.025;
+      gl_FragColor = vec4(c, 1.0); }` };
+
+let R, out, ctx, scenes, spec;
+window.HF = {
+  load(s, W, H) {
+    spec = s;
+    const q = Object.assign({ scale: 1, ao: true, bloom: true, shadows: 'soft' }, spec.quality || {});
+    const w = Math.round(W * q.scale), h = Math.round(H * q.scale);
+    R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    R.setSize(w, h, false); R.shadowMap.enabled = q.shadows !== 'off';
+    R.shadowMap.type = q.shadows === 'soft' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = spec.exposure ?? 1.35; R.outputColorSpace = THREE.SRGBColorSpace;
+    out = Object.assign(document.createElement('canvas'), { width: W, height: H }); ctx = out.getContext('2d');
+    // an episode is one or more scenes (sets), each with its own time range; everything else is shared
+    const parts = spec.scenes?.length ? spec.scenes : [{ t0: 0, t1: spec.duration }];
+    scenes = parts.map(sc => {
+      const st = buildToon({ ...spec, ...sc }, w / h);
+      const composer = new EffectComposer(R); composer.setSize(w, h);
+      composer.addPass(new RenderPass(st.scene, st.cam));
+      if (q.ao) { const ao = new GTAOPass(st.scene, st.cam, w, h); ao.blendIntensity = 0.85; ao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.4, thickness: 1.2, scale: 1.2 }); composer.addPass(ao); }
+      if (q.bloom) composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.35, 0.6, 0.82));
+      const lens = new ShaderPass(Lens); lens.uniforms.aspect.value = w / h; composer.addPass(lens);
+      composer.addPass(new OutputPass());
+      return { t0: sc.t0 ?? 0, st, composer, lens, exposure: sc.exposure ?? spec.exposure ?? 1.35 };
+    });
+    return true;
+  },
+  setThumb(th) { spec.thumb = th; },
+  frame(t, mode) {
+    const sc = scenes.filter(s => s.t0 <= t).pop() || scenes[0];
+    const fx = sc.st.update(t);
+    R.toneMappingExposure = sc.exposure;
+    sc.lens.uniforms.t.value = t; sc.lens.uniforms.flash.value = fx.flash || 0; sc.lens.uniforms.red.value = fx.red || 0;
+    sc.composer.render();
+    ctx.drawImage(R.domElement, 0, 0, out.width, out.height);
+    if (mode !== 'clean') drawToonOverlay(ctx, { ...(spec.overlay || {}), lines: spec.lines || [] }, t, out.width, out.height);
+    return out.toDataURL('image/jpeg', 0.92).slice(23);
+  },
+};
+Promise.all([document.fonts.load("84px 'HF Brand'"), import('/render/toon/sets.js')]).then(() => { window.HF_READY = true; });
+</script>

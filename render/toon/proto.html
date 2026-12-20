@@ -1,0 +1,104 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>toon proto</title>
+<style>@font-face { font-family: 'HF Brand'; src: url('/render/fonts/ArchivoBlack-Regular.ttf'); } html,body{margin:0;background:#000} canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { character, pose, act, shade } from '/render/toon/toon.js';
+import { classroom } from '/render/toon/sets.js';
+
+await document.fonts.load("40px 'HF Brand'");
+const q = new URLSearchParams(location.search), scale = +(q.get('scale') || 0.5);
+const W = Math.round(1080 * scale), H = Math.round(1920 * scale);
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+R.setSize(W, H); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.35; R.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(R.domElement);
+
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#0d0f1c'); scene.fog = new THREE.Fog('#151a33', 7, 16);
+const room = classroom(); scene.add(room.group);
+
+// cast (prototype only; real stories bring their own original cast)
+const kids = {
+  mara:  character({ name: 'mara', top: '#e2a63a', pants: '#2c3352', skin: '#f2cfae', hair: '#b4552e', hairStyle: 'bun', glasses: true }),
+  dev:   character({ name: 'dev', top: '#d4473a', pants: '#2d3f7a', skin: '#7b4a2f', hair: '#1c1412', hairStyle: 'curls' }),
+  tess:  character({ name: 'tess', top: '#3aa59a', pants: '#24304d', skin: '#e9c19a', hair: '#d9a441', hairStyle: 'bob' }),
+  jonah: character({ name: 'jonah', top: '#7c58c8', pants: '#22263c', skin: '#a8714c', hair: '#141016', hairStyle: 'short' }),
+  wren:  character({ name: 'wren', top: '#e86fa8', pants: '#2f3a63', skin: '#f3d2b6', hair: '#5a3424', hairStyle: 'long' }),
+};
+for (const k of Object.values(kids)) scene.add(k.root);
+const place = (c, x, z, ry, p) => { c.root.position.set(x, 0, z); c.root.rotation.y = ry; pose(c, p); };
+place(kids.mara, 0.35, 0.15, Math.PI + 0.25, 'crouch');
+place(kids.dev, -0.55, -0.35, Math.PI + 0.1, 'crouchLow');
+place(kids.tess, -1.35, -0.6, Math.PI - 0.3, 'crouch');
+place(kids.jonah, 0.95, -0.5, Math.PI + 0.35, 'crouchLow');
+place(kids.wren, room.doorX + 0.12, -4.25 - 0.55, 0, 'window');
+const monster = shade(); monster.position.set(room.doorX, 0, -4.25 - 2.2); monster.visible = q.get('monster') === '1'; scene.add(monster);
+// a sign Wren holds up to the window
+const signTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 320; const g = c.getContext('2d');
+  g.fillStyle = '#f6f4ec'; g.fillRect(0, 0, 256, 320); g.fillStyle = '#16151b'; g.textAlign = 'center'; g.font = "74px 'HF Brand'";
+  g.fillText('IT', 128, 110); g.font = "54px 'HF Brand'"; g.fillText('HEARS', 128, 190); g.fillText('YOU', 128, 262);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.38), new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.9 }));
+kids.wren.spine.add(sign); sign.position.set(0, 0.4, 0.24);
+
+// cameras: low and wide, like a crouched kid
+const cam = new THREE.PerspectiveCamera(72, W / H, 0.05, 40);
+const SHOTS = {
+  wide:  { pos: [0.2, 0.78, 1.9], look: [room.doorX + 0.1, 1.0, -4.25] },
+  over:  { pos: [0.75, 0.7, 0.85], look: [room.doorX, 1.3, -4.25] },
+  mara:  { pos: [-0.15, 0.82, -0.75], look: [0.35, 0.74, 0.15], fov: 62 },
+  dev:   { pos: [-0.2, 0.7, -1.3], look: [-0.55, 0.62, -0.35], fov: 62 },
+  window:{ pos: [room.doorX + 0.1, 1.35, -3.0], look: [room.doorX + 0.12, 1.42, -4.4], fov: 55 },
+};
+
+// post: soft contact shadows (GTAO), a little bloom on the lit signs, then the wide-lens bend and a light film finish
+const composer = new EffectComposer(R); composer.setSize(W, H);
+composer.addPass(new RenderPass(scene, cam));
+const ao = new GTAOPass(scene, cam, W, H); ao.blendIntensity = 0.85; ao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.4, thickness: 1.2, scale: 1.2 }); composer.addPass(ao);
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), 0.35, 0.6, 0.82));
+const Lens = { uniforms: { tDiffuse: { value: null }, k: { value: 0.22 }, aspect: { value: W / H }, t: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float k, aspect, t; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){
+      vec2 d = vUv - 0.5; d.x *= aspect; float r2 = dot(d, d);
+      vec2 s = d * (1.0 + k * r2) / (1.0 + k * (0.25 * aspect * aspect + 0.25)); s.x /= aspect;
+      vec3 c = texture2D(tDiffuse, 0.5 + s).rgb;
+      c *= 1.0 - 0.32 * smoothstep(0.15, 0.75, r2 * 2.2);                // vignette
+      c += (h(vUv * 900.0 + fract(t * 7.13)) - 0.5) * 0.025;              // faint grain
+      gl_FragColor = vec4(c, 1.0); }` };
+const lens = new ShaderPass(Lens); composer.addPass(lens);
+composer.addPass(new OutputPass());
+
+window.frameAt = (t, shotName) => {
+  const s = SHOTS[shotName] || SHOTS.wide;
+  cam.fov = s.fov || 72; cam.position.set(...s.pos); cam.lookAt(...s.look); cam.updateProjectionMatrix();
+  const winLook = new THREE.Vector3(room.doorX + 0.12, 1.45, -4.2), camPos = cam.position.clone();
+  act(kids.mara, t, { look: shotName === 'mara' ? camPos : winLook, talk: shotName === 'mara' ? Math.abs(Math.sin(t * 13)) * 0.8 : 0, fear: 0.55, blinkSeed: 1 });
+  act(kids.dev, t, { look: shotName === 'dev' ? camPos : winLook, talk: shotName === 'dev' ? Math.abs(Math.sin(t * 11)) * 0.9 : 0, fear: 0.75, blinkSeed: 2 });
+  act(kids.tess, t, { look: winLook, fear: 0.5, blinkSeed: 3 });
+  act(kids.jonah, t, { look: winLook, fear: 0.6, blinkSeed: 4 });
+  act(kids.wren, t, { look: new THREE.Vector3(0, 0.8, 0.5), fear: 0.8, blinkSeed: 5, breathe: 0.5 });
+  lens.uniforms.t.value = t;
+  composer.render();
+  ov.width = W; ov.height = H; const g = ov.getContext('2d'); g.clearRect(0, 0, W, H);
+  drawToonOverlay(g, OV, t, W, H);
+};
+let drawToonOverlay = () => {};
+const ov = document.createElement('canvas'); ov.style.cssText = 'position:absolute;left:0;top:0'; document.body.appendChild(ov);
+const wds = (who, t0, text) => { const ws = text.split(' '); return { who, t0, t1: t0 + ws.length * 0.32, words: ws.map((w, i) => ({ w, t0: t0 + i * 0.32, t1: t0 + (i + 1) * 0.32 })) }; };
+const OV = { part: 3, chose: 'WAIT', stamp: q.get('stamp') ? 'FRIDAY · 1:15 AM' : '',
+  colors: { mara: '#ffd34d', dev: '#ffffff', tess: '#6fe3ff', jonah: '#c9a6ff', wren: '#ff8fbf' },
+  lines: [wds('dev', 0.4, 'Somebody is at the door.'), wds('mara', 2.2, "That's Wren. That's really her."), wds('dev', 4.2, 'Then why is she holding a sign?')],
+  cards: [{ t0: 4.0, t1: 7.0, icon: 'W', title: 'Sign at the door', text: 'it', key: 'hears you' }],
+  choice: q.get('choice') ? { t0: 0, a: 'OPEN', b: 'HIDE', next: 4 } : null };
+import('/render/toon/overlay.js').then(m => { drawToonOverlay = m.drawToonOverlay; frameAt(+(q.get('t') || 1), q.get('shot') || 'wide'); window.ready = true; });
+</script>
