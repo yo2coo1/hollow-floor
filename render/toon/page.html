@@ -54,11 +54,13 @@ window.HF = {
   setThumb(th) { spec.thumb = th; },
   frame(t, mode) {
     const sc = scenes.filter(s => s.t0 <= t).pop() || scenes[0];
-    const fx = sc.st.update(t);
+    const ch = spec.overlay?.choice, held = !!ch && t >= ch.t0;   // the end card sits on a frozen, blurred last frame
+    const fx = sc.st.update(held ? ch.t0 : t);
     R.toneMappingExposure = sc.exposure;
     sc.lens.uniforms.t.value = t; sc.lens.uniforms.flash.value = fx.flash || 0; sc.lens.uniforms.red.value = fx.red || 0;
     sc.composer.render();
-    ctx.drawImage(R.domElement, 0, 0, out.width, out.height);
+    if (held) ctx.filter = `blur(${Math.round(out.width * 0.012)}px)`;
+    ctx.drawImage(R.domElement, 0, 0, out.width, out.height); ctx.filter = 'none';
     if (mode !== 'clean') drawToonOverlay(ctx, { ...(spec.overlay || {}), lines: spec.lines || [] }, t, out.width, out.height);
     return out.toDataURL('image/jpeg', 0.92).slice(23);
   },

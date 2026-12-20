@@ -8,7 +8,7 @@ Episode JSON (one part of a series):
   shots / fx / sfx / overlay.cards: optional; times may be numbers or references:
            "L3" start of line 3, "L3e" its end, "w:radio" first time a word is spoken, "end" end of the last line,
            each with an optional +/- offset ("L3e+0.4")
-  overlay: {part, chose, stamp, cards, choice: {a, b, next}}   (choice card appears after the last line)
+  overlay: {part, chose, stamp, cards, choice: {a, b, next, aWhy?, bWhy?}}   (choice card appears after the last line)
 """
 import json
 import re
@@ -134,7 +134,7 @@ def build_episode(ep_path, out_mp4, scale=1.0, still=None, cast=None):
     ov = resolve(ep.get("overlay", {}), lines, words, end)
     ov["colors"] = {who: c.get("sub", "#ffffff") for who, c in ep["cast"].items()}
     if ov.get("choice"):
-        ov["choice"].setdefault("t0", round(end + 0.7, 2))
+        ov["choice"].setdefault("t0", round(end + 0.5, 2))  # end card holds ~3.5 s (video ends at end + 4)
     shots = resolve(ep["shots"], lines, words, end) if ep.get("shots") else auto_shots(ep, lines, scenes, duration)
     if not shots or shots[0]["t"] > 0:
         shots.insert(0, {"t": 0, "type": "wide"})

@@ -70,6 +70,9 @@ def episode_problems(ep, cast):
             p.append(f"choice {side}: one UPPERCASE word, 2-10 letters")
     if ch.get("a") and ch.get("a") == ch.get("b"):
         p.append("the two choices must differ")
+    for side in ("aWhy", "bWhy"):
+        if len(str(ch.get(side, ""))) > 45:
+            p.append(f"choice {side}: one short line, max 45 characters")
     cards = ov.get("cards") or []
     if len(cards) > 2:
         p.append("at most 2 clue cards")
@@ -101,7 +104,7 @@ HARD RULES
 - No gore, no blood, no deaths on screen, no real people or brands. Scary, not graphic.
 - "gap" = silence before a line in seconds (default 0.25; 1-2 s before a big beat; -0.1 = cuts in).
 - mood: calm | tense | scared | panic | whisper.
-- End on the choice: overlay.choice {a, b} = two different UPPERCASE single words.
+- End on the choice: overlay.choice {a, b, aWhy, bWhy} = two different UPPERCASE single words, each with a one-line reason shown under its button (max 40 characters, lowercase, e.g. "the exit is right behind it.").
 - 1-2 clue cards: {t0, t1, icon, title, text, key} where key is the red word(s), max 6 words total.
 
 STAGING (the renderer only knows these)
