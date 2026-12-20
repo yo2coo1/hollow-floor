@@ -400,7 +400,7 @@ def step_votes(con, now, comment_fetch=None):
     from . import instagram
     fetch = comment_fetch or {"youtube": youtube.comments, "instagram": instagram.comments}
     rows = con.execute("SELECT s.id, s.winning_choice, MIN(p.posted_at) AS first FROM stories s JOIN videos v ON v.story_id=s.id AND v.part=1 "
-                       "JOIN posts p ON p.video_id=v.id AND p.status='posted' WHERE (s.winning_choice IS NULL OR NOT EXISTS (SELECT 1 FROM videos v2 WHERE v2.story_id=s.id AND v2.part=2)) GROUP BY s.id").fetchall()
+                       "JOIN posts p ON p.video_id=v.id AND p.status='posted' WHERE s.status != 'retired' AND (s.winning_choice IS NULL OR NOT EXISTS (SELECT 1 FROM videos v2 WHERE v2.story_id=s.id AND v2.part=2)) GROUP BY s.id").fetchall()
     for r in rows:
         first = parse(r["first"])
         if now < first + timedelta(hours=V["close_after_hours"]):
@@ -562,7 +562,7 @@ def needs_render(con, now):
     if list((ROOT / "data" / "hand_posted").glob("vote-*.json")):  # a PC vote may change an ending: Part 2 re-renders
         return True
     for r in con.execute("SELECT MIN(p.posted_at) FROM stories s JOIN videos v ON v.story_id=s.id AND v.part=1 JOIN posts p ON p.video_id=v.id "
-                         "AND p.status='posted' WHERE (s.winning_choice IS NULL OR NOT EXISTS (SELECT 1 FROM videos v2 WHERE v2.story_id=s.id AND v2.part=2)) GROUP BY s.id"):
+                         "AND p.status='posted' WHERE s.status != 'retired' AND (s.winning_choice IS NULL OR NOT EXISTS (SELECT 1 FROM videos v2 WHERE v2.story_id=s.id AND v2.part=2)) GROUP BY s.id"):
         if now >= parse(r[0]) + timedelta(hours=V["close_after_hours"]):
             return True
     return False

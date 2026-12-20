@@ -72,9 +72,7 @@ def split_long_pics(pics, duration, hi=3.8):
 
 def build(scene_path, script, out_mp4, scale=1.0, attempt=0):
     """scene_path: a scene JSON file or an already-loaded scene dict."""
-    v = {**CONFIG["voice"]}
-    if v["engine"] == "inworld":  # this is the old (v1/flat) path: its Part 1s were voiced by Chatterbox, so Part 2 and later stories keep that voice and pace; POV stories use pov_build with Inworld
-        v["engine"] = "chatterbox"
+    v = CONFIG["voice"]
     out = Path(out_mp4); work = out.with_suffix("")
     work.mkdir(parents=True, exist_ok=True)
     narr = work / "narration.wav"
