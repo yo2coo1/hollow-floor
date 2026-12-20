@@ -5,6 +5,7 @@ A story that fails twice is rejected and replaced by the next-best idea.
 Story types are weighted by what performs (the weekly learning loop writes the weights to data/learning.json)."""
 import difflib
 import json
+import logging
 import random
 import re
 import time
@@ -107,7 +108,11 @@ def _claude(prompt):
 def _llm(prompt, temperature=0.9):
     """The story model: Claude when ANTHROPIC_API_KEY is set (config [writer] provider), else Gemini. Returns parsed JSON."""
     if CONFIG.get("writer", {}).get("provider", "claude") == "claude" and secret("ANTHROPIC_API_KEY"):
-        return _claude(prompt)  # Haiku 5.5 takes no temperature: variety comes from the prompt
+        import anthropic
+        try:
+            return _claude(prompt)  # Haiku 5.5 takes no temperature: variety comes from the prompt
+        except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:  # no credit, bad key, outage: Gemini keeps stories coming
+            logging.getLogger("hollowfloor").warning("Claude writer unavailable (%s); using Gemini", type(e).__name__)
     key = secret("LLM_API_KEY")
     if not key:
         raise RuntimeError("LLM_API_KEY is empty: the story writer needs a free Gemini API key")
