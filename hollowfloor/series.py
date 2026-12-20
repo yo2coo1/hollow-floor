@@ -16,8 +16,8 @@ def words(s):
     return len(re.findall(r"[A-Za-z0-9']+", s))
 
 
-def episode_problems(ep, cast):
-    """Returns a list of problems (empty = good to render)."""
+def episode_problems(ep, cast, final=False):
+    """Returns a list of problems (empty = good to render). final = the last part of a story: it ends, no vote."""
     p = []
     cast = {**cast, **(ep.get("extra_cast") or {})}  # extra_cast: voices with no body, e.g. {"radio": {"offscreen": true, "sub": "#4ade80"}}
     lines = ep.get("lines") or []
@@ -66,7 +66,9 @@ def episode_problems(ep, cast):
         p.append("the first scene must start at 0")
     ov = ep.get("overlay") or {}
     ch = ov.get("choice") or {}
-    for side in ("a", "b"):
+    if final and ch:
+        p.append("this part ENDS the story: no overlay.choice")
+    for side in () if final else ("a", "b"):
         if not re.fullmatch(r"[A-Z]{2,10}", str(ch.get(side, ""))):
             p.append(f"choice {side}: one UPPERCASE word, 2-10 letters")
     if ch.get("a") and ch.get("a") == ch.get("b"):
@@ -155,7 +157,7 @@ def _cast_brief(cast):
     return json.dumps({w: {k: c[k] for k in ("name", "role", "flaw", "catch")} for w, c in cast.items() if not w.startswith("_")}, indent=1)
 
 
-def write_part(series_json, n, chose, prev_parts, cast, example, llm=None, problems=None):
+def write_part(series_json, n, chose, prev_parts, cast, example, llm=None, problems=None, final=False):
     """series_json: {series, premise, rule}; prev_parts: earlier part JSONs (their lines are the story so far)."""
     from .writer import _llm
     llm = llm or _llm
@@ -170,6 +172,7 @@ CAST (always these four):
 SERIES: {json.dumps(series_json)}
 STORY SO FAR: {json.dumps(story_so_far)}
 Write PART {n}. {'Viewers chose: ' + chose + '. Open on the consequence of that choice right away.' if chose else 'This is the first part: establish the place, the rule and the threat fast.'}
+{'This part ENDS the story: resolve the rule with a twist, no choice card, overlay.choice must be left out.' if final else ''}
 Each part must escalate: the threat gets closer or a new rule is learned. Don't repeat a line from earlier parts.
 
 Example part (format reference only; write something new):
@@ -177,12 +180,12 @@ Example part (format reference only; write something new):
     return llm(prompt, temperature=0.85)
 
 
-def write_valid_part(series_json, n, chose, prev_parts, cast, example, llm=None, tries=3):
+def write_valid_part(series_json, n, chose, prev_parts, cast, example, llm=None, tries=3, final=False):
     problems = None
     for _ in range(tries):
         try:
-            ep = write_part(series_json, n, chose, prev_parts, cast, example, llm, problems)
-            problems = episode_problems(ep, {w: c for w, c in cast.items() if not w.startswith("_")})
+            ep = write_part(series_json, n, chose, prev_parts, cast, example, llm, problems, final)
+            problems = episode_problems(ep, {w: c for w, c in cast.items() if not w.startswith("_")}, final)
         except Exception as e:  # malformed answer: one failed try
             ep, problems = None, [f"the JSON did not match the example's structure ({type(e).__name__}: {e})"]
         if not problems:

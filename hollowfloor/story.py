@@ -495,7 +495,58 @@ def pov_story_problems(story, con=None):
 POV_SOUNDS = {"thump", "knock", "knock_hollow", "door_creak", "door_slam", "floor_creak", "glass_knock", "window", "boom"}
 
 
+def toon_story_problems(story, con=None):
+    """Gate for a whole toon story (engine "toon"): every part passes series.episode_problems, plus the post texts."""
+    from . import series
+    p, cast = [], {w: c for w, c in story.get("cast", {}).items() if not w.startswith("_")}
+    parts = story.get("parts", {})
+    for key in ("part1", "part2A", "part2B"):
+        if key not in parts:
+            p.append(f"missing {key}"); continue
+        p += [f"{key}: {x}" for x in series.episode_problems(parts[key], cast, final=key != "part1")]
+    ch = (parts.get("part1", {}).get("overlay") or {}).get("choice") or {}
+    labs = {k: story.get("choices", {}).get(k, {}).get("label", "") for k in ("A", "B")}
+    if ch and (labs["A"].upper(), labs["B"].upper()) != (ch.get("a"), ch.get("b")):
+        p.append("choices must match the Part 1 choice card")
+    from .metadata import versions
+    for k, t in story.get("titles", {}).items():
+        for vv, title in versions(t).items():
+            if len(title) > 60:
+                p.append(f"title {k}{vv} over 60 chars")
+            if not title.endswith("(Part 1)" if k == "part1" else "(Part 2)"):
+                p.append(f"title {k}{vv} must end with {'(Part 1)' if k == 'part1' else '(Part 2)'}")
+    if not 3 <= len(story.get("hashtags", [])) <= 5:
+        p.append("need 3-5 hashtags")
+    t1 = story.get("titles", {}).get("part1")
+    if isinstance(t1, dict) and len({str(v).lower() for v in t1.values()}) < 2:
+        p.append("the two Part 1 titles (A and B) must be different")
+    for k, t in story.get("thumbs", {}).items():
+        for vv, text in versions(t).items():
+            if not 2 <= len(str(text).split()) <= 4:
+                p.append(f"thumbnail {k}{vv} needs 2-4 words: '{text}'")
+    prem = story.get("premise", "").lower()
+    for k in KNOWN:
+        if difflib.SequenceMatcher(None, prem, k).ratio() > 0.6:
+            p.append(f"premise too close to known story: {k}")
+    if con is not None:
+        for (old,) in con.execute("SELECT premise FROM stories"):
+            if difflib.SequenceMatcher(None, prem, old.lower()).ratio() > 0.7:
+                p.append(f"premise too close to an earlier story: {old}")
+    return p
+
+
+def toon_episode_for(story, key):
+    """One part of a toon story as an episode for toon_build (the story's cast + that part's lines/scenes)."""
+    ep = json.loads(json.dumps(story["parts"][key]))
+    ep["cast"] = {w: {**c["look"], "voice": c["voice"], "pitch": c.get("pitch", 1.0), "sub": c["sub"]} for w, c in story["cast"].items() if not w.startswith("_")}
+    if key != "part1":
+        ep.setdefault("overlay", {})["chose"] = story["choices"][key[-1]]["label"].upper()
+    return ep
+
+
 def all_problems(story, con=None, recent=None):
+    if story.get("engine") == "toon":
+        return toon_story_problems(story, con)
     if story.get("engine") == "pov":  # a whole POV story from the writer
         return pov_story_problems(story, con)
     if "pov" in story or "beats" in story:  # one POV episode file (hollowfloor/pov_build.py)

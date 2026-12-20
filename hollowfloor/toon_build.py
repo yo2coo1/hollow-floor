@@ -171,10 +171,13 @@ def build_episode(ep_path, out_mp4, scale=1.0, still=None, cast=None):
             "fx": resolve(ep.get("fx", []), lines, words, end), "overlay": ov, "exposure": ep.get("exposure", 1.35),
             "quality": ep.get("quality") or CONFIG.get("render", {}).get("toon_quality", {"ao": True, "bloom": True, "shadows": "soft"})}
     (work / "scene.toon.json").write_text(json.dumps(spec, indent=1), encoding="utf-8")
+    # what the quality gate (qc.py) reads: word timings as captions; the glides are not cuts, so no cut events
+    (work / "scene.resolved.json").write_text(json.dumps({"duration": duration, "fps": fps, "captions": words, "events": [], "jolts": [], "engine": "toon"}), encoding="utf-8")
     mix = work / "mix.wav"
     audio.mix(track, mix, duration=duration, events=resolve(ep.get("sfx", []), lines, words, end), voice_meta="chatterbox:dialogue")
     cmd = ["node", str(ROOT / "render/render.js"), str(work / "scene.toon.json"), str(out), "--audio", str(mix), "--scale", str(scale)]
     if still is not None:
         cmd = ["node", str(ROOT / "render/render.js"), str(work / "scene.toon.json"), str(out), "--still", str(still[0]), still[1]]
     subprocess.run(cmd, check=True)
-    return {"video": str(out), "seconds": duration, "lines": len(lines), "spec": str(work / "scene.toon.json")}
+    thumbs = [round(lines[min(2, len(lines) - 1)]["t0"] + 0.3, 2), round(lines[-1]["t0"] + 0.3, 2)]  # a face mid-conversation, and the last beat
+    return {"video": str(out), "seconds": duration, "lines": len(lines), "spec": str(work / "scene.toon.json"), "work": str(work), "thumbs": thumbs}
