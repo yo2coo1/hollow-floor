@@ -28,4 +28,8 @@ assert any(s["type"] == "react" for s in shots)  # the 4 s line gets a reaction 
 ts = [s["t"] for s in shots] + [12.0]
 assert all(s.get("glide") for s in shots[1:]) and not shots[0].get("glide")  # only the scene start is a cut
 assert all(b - a <= 3.51 for a, b in zip(ts, ts[1:])), ts
+# a voice with no body (radio) never gets a close-up
+rl = [{"who": "radio", "to": "mara", "t0": 2.0, "t1": 3.0}, {"who": "mara", "t0": 3.2, "t1": 4.0}]
+rs = toon_build.auto_shots({"cast": {"radio": {"offscreen": True}, "mara": {}}}, rl, [{"t0": 0}], 6.0)
+assert not any(s.get("on") == "radio" for s in rs), rs
 print("toon self-check: OK")

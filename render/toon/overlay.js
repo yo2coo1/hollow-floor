@@ -7,6 +7,14 @@ const pop = (t, t0, dur = 0.25) => { const k = Math.min(1, Math.max(0, (t - t0) 
 
 function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 
+// Small black chip above the line for a voice you can't see ("POLICE RADIO"); it lands 6 frames after the line starts.
+function tagChip(ctx, text, y, W) {
+  const sz = Math.round(W * 0.034); ctx.save(); ctx.font = `${sz}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(text).width + sz * 1.4, h = sz * 1.7;
+  roundRect(ctx, W / 2 - w / 2, y - h / 2, w, h, h * 0.3); ctx.fillStyle = 'rgba(8,8,12,0.92)'; ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.fillText(text, W / 2, y + 1); ctx.restore();
+}
+
 // Words of the current line, shown 1-4 at a time like the reference ("It has all their" ... "voices now.").
 // lines: [{ who, t0, t1, words: [{ w, t0, t1 }] }]; colors: { who: '#hex' }
 function subtitles(ctx, lines, colors, t, W, H) {
@@ -21,6 +29,7 @@ function subtitles(ctx, lines, colors, t, W, H) {
   const size = Math.round(W * 0.072);
   ctx.save(); ctx.font = `${size}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const s = pop(t, chunk[0].t0, 0.16), x = W / 2, y = H * 0.6;
+  if (line.tag && t >= line.t0 + 0.25) tagChip(ctx, line.tag, y - size * 1.05, W);
   ctx.translate(x, y); ctx.scale(s, s);
   ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.24; ctx.strokeStyle = 'rgba(12,10,20,0.95)'; ctx.strokeText(text, 0, 0);
   ctx.fillStyle = colors[line.who] || '#ffffff'; ctx.fillText(text, 0, 0);
