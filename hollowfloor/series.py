@@ -73,6 +73,8 @@ def episode_problems(ep, cast):
     for side in ("aWhy", "bWhy"):
         if len(str(ch.get(side, ""))) > 45:
             p.append(f"choice {side}: one short line, max 45 characters")
+    if len(scenes) > 2:
+        p.append("at most 2 scenes (one location change, which is the only black cut)")
     cards = ov.get("cards") or []
     if len(cards) > 2:
         p.append("at most 2 clue cards")
