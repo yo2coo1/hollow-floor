@@ -7,14 +7,6 @@ const pop = (t, t0, dur = 0.25) => { const k = Math.min(1, Math.max(0, (t - t0) 
 
 function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 
-// Small black chip above the line for a voice you can't see ("POLICE RADIO"); it lands 6 frames after the line starts.
-function tagChip(ctx, text, y, W) {
-  const sz = Math.round(W * 0.034); ctx.save(); ctx.font = `${sz}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const w = ctx.measureText(text).width + sz * 1.4, h = sz * 1.7;
-  roundRect(ctx, W / 2 - w / 2, y - h / 2, w, h, h * 0.3); ctx.fillStyle = 'rgba(8,8,12,0.92)'; ctx.fill();
-  ctx.fillStyle = '#ffffff'; ctx.fillText(text, W / 2, y + 1); ctx.restore();
-}
-
 // Words of the current line, shown 1-4 at a time like the reference ("It has all their" ... "voices now.").
 // lines: [{ who, t0, t1, words: [{ w, t0, t1 }] }]; colors: { who: '#hex' }
 function subtitles(ctx, lines, colors, t, W, H) {
@@ -29,7 +21,6 @@ function subtitles(ctx, lines, colors, t, W, H) {
   const size = Math.round(W * 0.072);
   ctx.save(); ctx.font = `${size}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const s = pop(t, chunk[0].t0, 0.16), x = W / 2, y = H * 0.6;
-  if (line.tag && t >= line.t0 + 0.25) tagChip(ctx, line.tag, y - size * 1.05, W);
   ctx.translate(x, y); ctx.scale(s, s);
   ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.24; ctx.strokeStyle = 'rgba(12,10,20,0.95)'; ctx.strokeText(text, 0, 0);
   ctx.fillStyle = colors[line.who] || '#ffffff'; ctx.fillText(text, 0, 0);
@@ -57,9 +48,8 @@ function partCard(ctx, part, chose, t, W, H) {
 function clueCard(ctx, cards, t, W, H) {
   const c = (cards || []).find(c => t >= c.t0 && t < c.t1);
   if (!c) return;
-  const fadeIn = Math.min(1, (t - c.t0) / 0.33), fadeOut = Math.min(1, (c.t1 - t) / 0.25);  // reference: ~8 frames in, ~6 out
   const s = pop(t, c.t0, 0.22), w = W * 0.66, h = W * 0.19, x = W * 0.06, y = H * 0.1;
-  ctx.save(); ctx.globalAlpha = Math.min(fadeIn, fadeOut); ctx.translate(x + w / 2, y + h / 2); ctx.scale(s, s); ctx.translate(-w / 2, -h / 2);
+  ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.scale(s, s); ctx.translate(-w / 2, -h / 2);
   ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = W * 0.02; ctx.shadowOffsetY = W * 0.008;
   roundRect(ctx, 0, 0, w, h, W * 0.03); ctx.fillStyle = '#fbfaf6'; ctx.fill(); ctx.shadowColor = 'transparent';
   ctx.lineWidth = W * 0.006; ctx.strokeStyle = '#17151d'; ctx.stroke();
@@ -67,8 +57,7 @@ function clueCard(ctx, cards, t, W, H) {
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fillStyle = c.iconColor || '#ff6b9a'; ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#17151d'; ctx.font = `${Math.round(r * 1.2)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(c.icon || '!', cx, cy + 1);
   ctx.textAlign = 'left'; ctx.font = `${Math.round(h * 0.17)}px ${FONT}`; ctx.fillText(c.title, cx + r * 1.7, cy);
-  let big = Math.round(h * 0.27); ctx.font = `${big}px ${FONT}`; const ty = h * 0.68;
-  const need = ctx.measureText(c.text + ' ' + (c.key || '')).width, room = w * 0.9; if (need > room) { big = Math.floor(big * room / need); ctx.font = `${big}px ${FONT}`; }  // long cards shrink to fit
+  const big = Math.round(h * 0.27); ctx.font = `${big}px ${FONT}`; const ty = h * 0.68;
   ctx.fillText(c.text + ' ', w * 0.05, ty);
   if (c.key) { ctx.fillStyle = '#e0242b'; ctx.fillText(c.key, w * 0.05 + ctx.measureText(c.text + ' ').width, ty); }
   ctx.restore();
@@ -85,39 +74,21 @@ function stamp(ctx, text, W, H) {
   ctx.restore();
 }
 
-// End of a part, like the reference: the last frame freezes and blurs (page.html), then the question and two pill
-// buttons appear one after another ~0.3 s apart: headline, green A + reason, yellow OR, red B + reason, "Comment for Part N".
-// { t0, a: 'RUN', b: 'FREEZE', next: 6, aWhy?: 'the exit is right behind it.', bWhy?: "it can't see. don't make a sound." }
+// End of a part: the choice ("RUN or FREEZE?") and the call to comment. { t0, a: 'RUN', b: 'FREEZE', next: 6 }
 function choiceCard(ctx, ch, t, W, H) {
   if (!ch || t < ch.t0) return;
-  const d = t - ch.t0, STEP = 0.3, fade = (at, dur = 0.2) => ease((d - at) / dur);
-  ctx.save(); ctx.fillStyle = `rgba(6,5,12,${0.35 * Math.min(1, d / 0.2)})`; ctx.fillRect(0, 0, W, H);
+  const k = ease((t - ch.t0) / 0.35);
+  ctx.save(); ctx.fillStyle = `rgba(6,5,12,${0.55 * k})`; ctx.fillRect(0, 0, W, H);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  const text = (txt, x, y, col, size, a, stroke = true) => {
-    ctx.globalAlpha = a; ctx.font = `${size}px ${FONT}`;
-    if (stroke) { ctx.lineWidth = size * 0.2; ctx.strokeStyle = '#0b0a12'; ctx.strokeText(txt, x, y); }
-    ctx.fillStyle = col; ctx.fillText(txt, x, y);
-  };
-  const fit = (txt, size, maxW) => { ctx.font = `${size}px ${FONT}`; const w = ctx.measureText(txt).width; return w > maxW ? Math.floor(size * maxW / w) : size; };
-  const pill = (label, why, y, col, at) => {
-    const a = fade(at), s = 0.85 + 0.15 * a, w = W * 0.8, h = H * 0.075;
-    ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, y); ctx.scale(s, s);
-    ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = W * 0.02; ctx.shadowOffsetY = W * 0.008;
-    roundRect(ctx, -w / 2, -h / 2, w, h, h / 2); ctx.fillStyle = col; ctx.fill(); ctx.shadowColor = 'transparent';
-    ctx.lineWidth = W * 0.006; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.stroke();
-    ctx.restore();
-    text(label, W / 2, y + h * 0.03, '#ffffff', Math.round(h * 0.55), a);
-    if (why) { const sz = fit(why, Math.round(W * 0.042), W * 0.86); text(why, W / 2, y + h * 0.95, '#ffffff', sz, a); }
-  };
-  text('WHAT WOULD', W / 2, H * 0.2, '#ffffff', Math.round(W * 0.11), fade(0));
-  text('YOU DO?', W / 2, H * 0.2 + W * 0.125, '#ffffff', Math.round(W * 0.11), fade(0));
-  pill(ch.a, ch.aWhy, H * 0.43, '#1fae55', STEP);
-  text('OR', W / 2, H * 0.565, '#ffd34d', Math.round(W * 0.07), fade(STEP * 2));
-  pill(ch.b, ch.bWhy, H * 0.67, '#e23a3a', STEP * 3);
-  const a4 = fade(STEP * 4), sz = Math.round(W * 0.055), pre = 'Comment for ', part = `Part ${ch.next}`, post = ' \u2193';
-  ctx.font = `${sz}px ${FONT}`; ctx.textAlign = 'left';
-  const w1 = ctx.measureText(pre).width, w2 = ctx.measureText(part).width, w3 = ctx.measureText(post).width, x0 = (W - w1 - w2 - w3) / 2, y = H * 0.82;
-  text(pre, x0, y, '#ffffff', sz, a4); text(part, x0 + w1, y, '#ffd34d', sz, a4); text(post, x0 + w1 + w2, y, '#ffffff', sz, a4);
+  const big = Math.round(W * 0.12), y = H * 0.42;
+  ctx.globalAlpha = k;
+  const draw = (txt, x, yy, col, size) => { ctx.font = `${size}px ${FONT}`; ctx.lineWidth = size * 0.2; ctx.strokeStyle = '#0b0a12'; ctx.strokeText(txt, x, yy); ctx.fillStyle = col; ctx.fillText(txt, x, yy); };
+  draw(ch.a, W / 2, y - big * 0.75, '#ffffff', big);
+  draw('or', W / 2, y + big * 0.05, '#9aa3c8', Math.round(big * 0.45));
+  draw(ch.b, W / 2, y + big * 0.85, '#ff3b3b', big);
+  const sm = Math.round(W * 0.045);
+  draw('Comment what you would do.', W / 2, y + big * 2.0, '#ffffff', sm);
+  draw(`Top answer decides Part ${ch.next}.`, W / 2, y + big * 2.0 + sm * 1.4, '#ffd34d', sm);
   ctx.restore();
 }
 

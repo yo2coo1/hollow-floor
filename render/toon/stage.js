@@ -7,10 +7,10 @@
 //   poses: [{ who, t, pose }],                                           // change pose in place (0.35 s blend)
 //   lines: [{ who, to, t0, t1, words: [{ w, t0, t1 }] }],                // speech: drives talking heads + who looks at whom
 //   env: [0..1 per frame], envFps: 24,                                   // loudness of the voice track, for the mouth
-//   holds: [{ who, sign: ['IT', 'HEARS', 'YOU'], t0, t1 }],   // arms up with the sign between t0 and t1 (no times = the whole scene)
+//   holds: [{ who, sign: ['IT', 'HEARS', 'YOU'] }],
 //   monster: { at: [x, z], show: [[t, 0|1]], move: [[t, x, z]] },
 //   door: [[t, 0..1]],                                                    // door open amount
-//   shots: [{ t, type: 'close'|'over'|'wide'|'insert'|'pov', on, from, spot, fov, push, shake, glide: s, sweep }],  // glide = eased slide from the previous shot, sweep = bend the path past a point/spot
+//   shots: [{ t, type: 'close'|'over'|'wide'|'insert'|'pov', on, from, spot, fov, push, shake }],
 //   fx: [{ t, type: 'flash'|'red', dur }]
 // }
 import * as THREE from 'three';
@@ -30,9 +30,9 @@ function lerpKf(kf, t, def = 0) {
 function signMesh(lines) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 320; const g = c.getContext('2d');
   g.fillStyle = '#f6f4ec'; g.fillRect(0, 0, 256, 320); g.fillStyle = '#16151b'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const n = lines.length; lines.forEach((l, i) => { let px = l.length > 5 ? 52 : 74; g.font = `${px}px 'HF Brand'`; const w = g.measureText(l).width; if (w > 170) { px = Math.floor(px * 170 / w); g.font = `${px}px 'HF Brand'`; } g.fillText(l, 128, 320 * (i + 1) / (n + 1)); });
+  const n = lines.length; lines.forEach((l, i) => { g.font = `${l.length > 5 ? 52 : 74}px 'HF Brand'`; g.fillText(l, 128, 320 * (i + 1) / (n + 1)); });
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.38), new THREE.MeshBasicMaterial({ map: tex, color: '#b9b9c4' }));
+  return new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.38), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
 }
 
 export function buildToon(spec, aspect) {
@@ -53,9 +53,7 @@ export function buildToon(spec, aspect) {
     const ry = typeof s.face === 'number' ? s.face : null;
     info[who] = { home: s.at, face: s.face ?? spec.focus ?? 'door', ry, pose: s.pose || 'stand', seed: Object.keys(C).length };
   }
-  // hold-up signs: the sign shows (and the arms go up) only between t0 and t1, so a kid can swap signs by hand
-  const holds = (spec.holds || []).map(h => { const m = signMesh(h.sign); C[h.who].spine.add(m); m.position.set(0, 0.4, 0.24); m.visible = false; return { ...h, m, t0: h.t0 ?? 0, t1: h.t1 ?? 1e9 }; });
-  const poseEvents = [...(spec.poses || []), ...holds.flatMap(h => [{ who: h.who, t: h.t0, pose: 'window' }, { who: h.who, t: h.t1, pose: info[h.who].pose }])].sort((a, b) => a.t - b.t);
+  for (const h of spec.holds || []) { const m = signMesh(h.sign); C[h.who].spine.add(m); m.position.set(0, 0.4, 0.24); info[h.who].pose = 'window'; }
   let monster = null;
   if (spec.monster) { monster = shade(spec.monster); scene.add(monster); }
 
@@ -68,7 +66,7 @@ export function buildToon(spec, aspect) {
     return { p, walking };
   };
   const poseAt = (who, t) => {
-    const ev = poseEvents.filter(e => e.who === who && e.t <= t);
+    const ev = (spec.poses || []).filter(e => e.who === who && e.t <= t);
     const last = ev[ev.length - 1], prev = ev[ev.length - 2];
     if (!last) return { name: info[who].pose, prev: info[who].pose, k: 1 };
     return { name: last.pose, prev: prev ? prev.pose : info[who].pose, k: smooth((t - last.t) / 0.35) };
@@ -79,7 +77,6 @@ export function buildToon(spec, aspect) {
   const fwd = (who) => new THREE.Vector3(0, 0, 1).applyQuaternion(C[who].root.quaternion);
 
   function placeCast(t) {
-    for (const h of holds) h.m.visible = t >= h.t0 + 0.15 && t < h.t1 - 0.1;
     for (const who of Object.keys(C)) {
       const c = C[who], { p, walking } = posAt(who, t);
       c.root.position.set(p[0], 0, p[1]);
@@ -121,29 +118,14 @@ export function buildToon(spec, aspect) {
     // handheld drift: small, slow, deterministic
     const n = (k) => Math.sin(t * (0.9 + k * 0.37) + k * 2.1) * 0.5 + Math.sin(t * (2.3 + k * 0.11) + k) * 0.25;
     pos.add(new THREE.Vector3(n(1), n(2) * 0.6, n(3) * 0.5).multiplyScalar(0.012 * shake));
-    return { pos, look, fov };
-  }
-  // A shot with `glide: seconds` is not a cut: the lens slides from where the previous shot is (it keeps tracking its
-  // subject) to this shot, eased, and lands already framed. `sweep: [x,y,z] | spot` bends the path past a neutral surface
-  // (lockers, wall) like the reference reel, so the move reads as one continuous dolly instead of a pan through air.
-  const smoother = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
-  function frameAt(shots, i, t) {
-    const shot = shots[i], a = shot.glide && i > 0 ? Math.min(1, (t - shot.t) / shot.glide) : 1;
-    const to = frameShot(shot, t);
-    if (a >= 1) return to;
-    const from = frameAt(shots, i - 1, t), k = smoother(a);
-    const mix = (p, q) => { const w = shot.sweep ? V(Array.isArray(shot.sweep) ? shot.sweep : spot(shot.sweep).toArray()) : null;
-      if (!w) return p.clone().lerp(q, k);   // quadratic bezier through the sweep point (pulled halfway so the lens only brushes past it)
-      const c = p.clone().add(q).multiplyScalar(0.5).lerp(w, 0.5); return p.clone().multiplyScalar((1 - k) * (1 - k)).addScaledVector(c, 2 * (1 - k) * k).addScaledVector(q, k * k); };
-    return { pos: mix(from.pos, to.pos), look: from.look.clone().lerp(to.look, k), fov: from.fov + (to.fov - from.fov) * k };
+    cam.fov = fov; cam.position.copy(pos); cam.lookAt(look); cam.updateProjectionMatrix();
   }
 
   function update(t) {
     placeCast(t);
     const shots = spec.shots?.length ? spec.shots : [{ t: 0, type: 'wide' }];
-    let si = 0; shots.forEach((s, i) => { if (s.t <= t) si = i; });
-    const shot = shots[si], fr = frameAt(shots, si, t);
-    cam.fov = fr.fov; cam.position.copy(fr.pos); cam.lookAt(fr.look); cam.updateProjectionMatrix();
+    const shot = shots.filter(s => s.t <= t).pop() || shots[0];
+    frameShot(shot, t);
     const line = speaking(t), camPos = cam.position.clone(), focus = spot(spec.focus || 'door');
     for (const who of Object.keys(C)) {
       const i = info[who];
