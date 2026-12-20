@@ -1,14 +1,17 @@
 """Hollow Floor v2 episode builder (STYLE_BLUEPRINT.md): dialogue -> per-line voices -> timings -> camera plan -> toon video.
 
 Episode JSON (one part of a series):
-  cast:    {who: {top, pants, skin, hair, hairStyle, glasses, voice, pitch, speed, sub}}   (sub = subtitle colour)
+  cast:    {who: {top, pants, skin, hair, hairStyle, glasses, voice, pitch, speed, sub, offscreen}}   (sub = subtitle colour;
+           offscreen = a voice with no body, e.g. a radio: no character, no close-ups; give its lines a tag: "POLICE RADIO")
   lines:   [{who, to?, say, mood?, gap?, shot?}]   spoken in order; gap = silence before the line (default 0.25 s,
            negative = cut in early / interrupt); mood = calm|tense|scared|panic|whisper; shot = force a camera
   scenes:  [{t0: "L0", set, setOpts, focus, stage, moves, poses, door, monster, exposure, lookAt}]
+  scenes[].holds: [{who, sign: ["IT", "HEARS", "YOU"], t0, t1, card?: {icon, title, text, key}}]  sign held up between t0 and t1,
+           card = its clue card, synced to the sign
   shots / fx / sfx / overlay.cards: optional; times may be numbers or references:
            "L3" start of line 3, "L3e" its end, "w:radio" first time a word is spoken, "end" end of the last line,
            each with an optional +/- offset ("L3e+0.4")
-  overlay: {part, chose, stamp, cards, choice: {a, b, next}}   (choice card appears after the last line)
+  overlay: {part, chose, stamp, cards, choice: {a, b, next, aWhy?, bWhy?}}   (choice card appears after the last line)
 """
 import json
 import re
@@ -47,7 +50,7 @@ def synth_lines(ep, work):
         ws = voice.word_times(f, ln["say"])
         offs = t - lead  # word times are relative to the untrimmed clip
         line_words = [{"w": w["w"], "t0": round(w["t0"] + offs, 3), "t1": round(w["t1"] + offs, 3)} for w in ws]
-        timeline.append({"who": ln["who"], "to": ln.get("to"), "t0": round(t, 3), "t1": round(t + dur, 3), "words": line_words})
+        timeline.append({"who": ln["who"], "to": ln.get("to"), "tag": ln.get("tag"), "t0": round(t, 3), "t1": round(t + dur, 3), "words": line_words})
         words += line_words
         t += dur
     n = int((t + 0.5) * SR)
@@ -88,7 +91,12 @@ def auto_shots(ep, lines, scenes, duration):
     shots, starts = [], {round(s["t0"], 3) for s in scenes}
     for s in scenes:
         shots.append({"t": s["t0"], "type": "wide"})
+    off = {w for w, c in (ep.get("cast") or {}).items() if c.get("offscreen")}  # voices with no body (a radio): no close-ups
     for i, ln in enumerate(lines):
+        if ln["who"] in off:
+            if ln.get("to") in (ep.get("cast") or {}) and ln["to"] not in off:
+                shots.append({"t": ln["t0"], "type": "react", "on": ln["to"]})
+            continue
         if ln.get("shot"):
             shots.append({"t": ln["t0"], **ln["shot"]}); continue
         in_open = any(0 <= ln["t0"] - s < 1.4 for s in starts)
@@ -127,9 +135,13 @@ def build_episode(ep_path, out_mp4, scale=1.0, still=None, cast=None):
     for s in scenes:
         s["t0"] = float(s.get("t0", 0))
     ov = resolve(ep.get("overlay", {}), lines, words, end)
+    for sc in scenes:  # a hold-up sign with a "card" gets its clue card for exactly as long as the sign is up
+        for h in sc.get("holds", []):
+            if h.get("card"):
+                ov.setdefault("cards", []).append({"t0": h["t0"], "t1": h["t1"], **h["card"]})
     ov["colors"] = {who: c.get("sub", "#ffffff") for who, c in ep["cast"].items()}
     if ov.get("choice"):
-        ov["choice"].setdefault("t0", round(end + 0.7, 2))
+        ov["choice"].setdefault("t0", round(max(end + 0.5, duration - 3.5), 2))  # the end card is the very last thing: it holds the final 3.5 s
     shots = resolve(ep["shots"], lines, words, end) if ep.get("shots") else auto_shots(ep, lines, scenes, duration)
     if not shots or shots[0]["t"] > 0:
         shots.insert(0, {"t": 0, "type": "wide"})
@@ -141,7 +153,7 @@ def build_episode(ep_path, out_mp4, scale=1.0, still=None, cast=None):
     peak = max(1e-6, float(np.percentile(env, 95)))
     env = [round(min(1.0, e / peak) ** 0.7, 3) for e in env]
     spec = {"engine": "toon", "duration": duration, "fps": fps,
-            "cast": {who: {k: c[k] for k in ("top", "pants", "skin", "hair", "hairStyle", "glasses", "shoes") if k in c} for who, c in ep["cast"].items()},
+            "cast": {who: {k: c[k] for k in ("top", "pants", "skin", "hair", "hairStyle", "glasses", "shoes") if k in c} for who, c in ep["cast"].items() if not c.get("offscreen")},
             "scenes": scenes, "lines": lines, "env": env, "envFps": fps, "shots": shots,
             "fx": resolve(ep.get("fx", []), lines, words, end), "overlay": ov, "exposure": ep.get("exposure", 1.35),
             "quality": ep.get("quality") or CONFIG.get("render", {}).get("toon_quality", {"ao": True, "bloom": True, "shadows": "soft"})}
