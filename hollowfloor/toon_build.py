@@ -140,7 +140,7 @@ def build_episode(ep_path, out_mp4, scale=1.0, still=None, cast=None):
     ov = resolve(ep.get("overlay", {}), lines, words, end)
     ov["colors"] = {who: c.get("sub", "#ffffff") for who, c in ep["cast"].items()}
     if ov.get("choice"):
-        ov["choice"].setdefault("t0", round(end + 0.5, 2))  # end card holds ~3.5 s (video ends at end + 4)
+        ov["choice"].setdefault("t0", round(max(end + 0.5, duration - 3.5), 2))  # the end card is the very last thing: it holds the final 3.5 s
     shots = resolve(ep["shots"], lines, words, end) if ep.get("shots") else auto_shots(ep, lines, scenes, duration)
     if not shots or shots[0]["t"] > 0:
         shots.insert(0, {"t": 0, "type": "wide"})
