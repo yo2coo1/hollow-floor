@@ -366,7 +366,8 @@ def stage(ep, timeline):
             px, pz = pos.get(partner, (0, cam.z(t) - 1.5))
             mz = round(pz - 20, 2)
             pov["stage"][who] = {"at": [0.9, mz], "hide": [[0, 1], [ta, 0]]}
-            stutter("lamps", round(ta - 0.55, 3), ta, 1)  # the lights glitch, and when they catch, he is there
+            pov["lamps"] += [[round(ta - 0.6, 3), 0.15], [round(ta - 0.15, 3), 1]]  # one slow dip, and when the lights come back he is there
+            cues += [{"name": "lamp_hum", "t": round(ta - 0.6, 3), "gain": 0.45}, {"name": "lamp_zap", "t": round(ta - 0.15, 3), "gain": 0.35}]
             monster = who
             pos[who] = (0.9, mz, ta)
             pov["shake"].append([ta, 0.2])
@@ -402,11 +403,11 @@ def stage(ep, timeline):
             who, by = b.get("who", partner), b.get("by", monster)
             px, pz = pos[who]
             mx, mz, ta = pos[by]
-            n_j = max(3, min(7, int((t - ta) / 0.9)))  # he only moves in the dark: the lamps drop out, and each time he is closer
+            n_j = max(2, min(3, int((t - ta) / 1.4)))  # he only moves in the dark: the lamps drop out, and each time he is closer
             pov["moves"].append({"who": by, "t0": ta, "t1": round(t, 3), "to": [0.9, round(pz - 0.7, 2)], "jumps": n_j})
             for j in range(1, n_j + 1):
                 tj = ta + (t - ta) * j / n_j
-                pov["lamps"] += [[round(tj - 0.16, 3), 0], [round(tj + 0.1, 3), 1]] if j < n_j else [[round(tj - 0.16, 3), 0]]
+                pov["lamps"] += [[round(tj - 0.45, 3), 0.05], [round(tj + 0.35, 3), 1]] if j < n_j else [[round(tj - 0.45, 3), 0]]  # long soft dips (renderer fades them)
                 cues += [{"name": "lamp_zap", "t": round(tj + 0.1, 3), "gain": 0.3}, {"name": "wax_creak", "t": round(tj - 0.12, 3), "gain": 0.55}]
             cues.append({"name": "lamps_die", "t": round(t - 0.3, 3), "gain": 0.5})
             pov["grabs"].append({"who": who, "by": by, "t": round(t, 3)})
