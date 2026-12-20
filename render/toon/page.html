@@ -16,8 +16,7 @@ import { drawToonOverlay } from '/render/toon/overlay.js';
 
 const Lens = { uniforms: { tDiffuse: { value: null }, k: { value: 0.22 }, aspect: { value: 9 / 16 }, t: { value: 0 }, flash: { value: 0 }, red: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float k, aspect, t, flash, red; varying vec2 vUv;
-    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float k, aspect, t, flash, red; varying vec2 vUv;
     void main(){
       vec2 d = vUv - 0.5; d.x *= aspect; float r2 = dot(d, d);
       vec2 s = d * (1.0 + k * r2) / (1.0 + k * (0.25 * aspect * aspect + 0.25)); s.x /= aspect;
@@ -25,7 +24,6 @@ const Lens = { uniforms: { tDiffuse: { value: null }, k: { value: 0.22 }, aspect
       c *= 1.0 - 0.32 * smoothstep(0.15, 0.75, r2 * 2.2);
       c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(1.4, 0.35, 0.3), red);   // scare: red wash
       c += flash;                                                                     // scare: white flash
-      c += (h(vUv * 900.0 + fract(t * 7.13)) - 0.5) * 0.025;
       gl_FragColor = vec4(c, 1.0); }` };
 
 let R, out, ctx, scenes, spec;
