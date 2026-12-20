@@ -89,7 +89,8 @@ def resolve(obj, lines, words, end):
 def auto_shots(ep, lines, scenes, duration):
     """Camera plan from the dialogue, like the reference: open wide on each new set, then mostly close-ups of whoever
     talks, an over-the-shoulder every few lines, a reaction when a line runs long. Never more than 3.5 s per shot."""
-    shots, starts = [], {round(s["t0"], 3) for s in scenes}
+    shots, starts, hall = [], {round(s["t0"], 3) for s in scenes}, 0
+    scene_set = lambda t: ([s.get("set") for s in sorted(scenes, key=lambda s: s["t0"]) if s["t0"] <= t] or ["classroom"])[-1]
     for s in scenes:
         shots.append({"t": s["t0"], "type": "wide"})
     off = {w for w, c in (ep.get("cast") or {}).items() if c.get("offscreen")}  # voices with no body (a radio): no close-ups
@@ -100,6 +101,9 @@ def auto_shots(ep, lines, scenes, duration):
             continue
         if ln.get("shot"):
             shots.append({"t": ln["t0"], **ln["shot"]}); continue
+        if scene_set(ln["t0"]) == "hallway":  # nobody is lit in the hallway set: only its authored cameras, alternating
+            hall += 1
+            shots.append({"t": ln["t0"], "type": ("exit", "far")[hall % 2]}); continue
         in_open = any(0 <= ln["t0"] - s < 1.4 for s in starts)
         if in_open:
             continue  # let the establishing wide breathe
@@ -133,6 +137,7 @@ def build_episode(ep_path, out_mp4, scale=1.0, still=None, cast=None):
     ep = json.loads(Path(ep_path).read_text(encoding="utf-8")) if not isinstance(ep_path, dict) else ep_path
     if cast and not ep.get("cast"):  # the recurring cast (stories/cast.json): look + voice + subtitle colour
         ep["cast"] = {who: {**c["look"], "voice": c["voice"], "pitch": c.get("pitch", 1.0), "sub": c["sub"]} for who, c in cast.items() if not who.startswith("_")}
+    ep["cast"] = {**ep.get("cast", {}), **{w: {"voice": "am_liam", **c} for w, c in (ep.get("extra_cast") or {}).items()}}
     out = Path(out_mp4); work = out.with_suffix(""); work.mkdir(parents=True, exist_ok=True)
     track, lines, words, end = synth_lines(ep, work)
     for ln, src in zip(lines, ep["lines"]):

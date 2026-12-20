@@ -19,6 +19,7 @@ def words(s):
 def episode_problems(ep, cast):
     """Returns a list of problems (empty = good to render)."""
     p = []
+    cast = {**cast, **(ep.get("extra_cast") or {})}  # extra_cast: voices with no body, e.g. {"radio": {"offscreen": true, "sub": "#4ade80"}}
     lines = ep.get("lines") or []
     if not 10 <= len(lines) <= 26:
         p.append(f"{len(lines)} lines (need 10-26 short lines)")
@@ -39,13 +40,13 @@ def episode_problems(ep, cast):
             p.append(f"line {i}: 'to' {l['to']!r} is not in the cast")
         if GORE.search(l.get("say", "")):
             p.append(f"line {i}: content gate (no gore or killing on screen): {l['say']!r}")
-    if len(who_said & set(cast)) < 3:
+    if len(who_said & {w for w, c in cast.items() if not c.get("offscreen")}) < 3:
         p.append("at least 3 of the cast must speak")
     if lines and len(lines) > 2 and all(l.get("who") == lines[0].get("who") for l in lines[:3]):
         p.append("the opening needs back-and-forth, not one speaker")
     scenes = ep.get("scenes") or []
-    if not 1 <= len(scenes) <= 6:
-        p.append(f"{len(scenes)} scenes (need 1-6; cutting between the room and what they see is good)")
+    if not 1 <= len(scenes) <= 2:
+        p.append(f"{len(scenes)} scenes (need 1-2: one location change at most)")
     for k, sc in enumerate(scenes):
         s = sc.get("set")
         if s not in SETS:
@@ -73,8 +74,20 @@ def episode_problems(ep, cast):
     for side in ("aWhy", "bWhy"):
         if len(str(ch.get(side, ""))) > 45:
             p.append(f"choice {side}: one short line, max 45 characters")
-    if len(scenes) > 2:
-        p.append("at most 2 scenes (one location change, which is the only black cut)")
+    for k, sc in enumerate(scenes):
+        for h in sc.get("holds") or []:
+            sign = h.get("sign") or []
+            if sc.get("set") != "classroom":
+                p.append(f"scene {k}: signs only in the classroom (the hallway has no lit faces)")
+            if h.get("who") not in cast or not 1 <= len(sign) <= 3 or any(len(str(x)) > 8 for x in sign):
+                p.append(f"scene {k}: a sign needs a cast member and 1-3 lines of at most 8 letters")
+            if not (h.get("card") or {}).get("key"):
+                p.append(f"scene {k}: a sign needs a clue card with a red key word")
+    if sum(len(sc.get("holds") or []) for sc in scenes) > 2:
+        p.append("at most 2 signs")
+    for who, c in cast.items():
+        if c.get("offscreen") and not any(l.get("tag") for l in lines if l.get("who") == who):
+            p.append(f"{who} is offscreen: its lines need a tag (e.g. \"POLICE RADIO\")")
     cards = ov.get("cards") or []
     if len(cards) > 2:
         p.append("at most 2 clue cards")
@@ -118,16 +131,23 @@ STAGING (the renderer only knows these)
     setOpts.props may include "hat", "radio" (clues lying on the floor). monster: {at: [0, -20.4]} = the tall silhouette;
     monster.move: [[t, x, z], ...] makes it jump closer (keep x 0, z between -20.4 and -6).
 - scenes: [{t0, set, focus, stage: {who: {at: [x, z], pose}}, moves, poses, door, monster, setOpts, exposure}];
-  cut between the room and the hallway (what they see) to build tension; 1-6 scenes; the first starts at 0.
+  at most 2 scenes: the room, then (once) the hallway they walk into or see; that one location change is the only cut
+  (it goes through 4 black frames). Everything else is the camera gliding between speakers. The first scene starts at 0.
   poses: stand, crouch, crouchLow, sitFloor. moves: [{who, t0, t1, to: [x, z]}] walks someone (e.g. to the door at [-0.45, -3.55]).
   door: [[t, 0..1]] opens the classroom door. Hallway scenes use exposure 0.95.
 - Times can be numbers or references: "L3" = start of line 3, "L3e" = its end, "w:radio" = when that word is spoken,
   "end", each with an optional offset ("L3e+0.4").
 - A line may force a camera: "shot": {"type": "exit"|"far"|"props"|"wide"|"door"|"window"|"pov"|"close"|"react", "on": who, "push": 0.2}.
   Hallway lines need a hallway camera (exit, far, props, wide) because the kids are not in that set.
+- Hold-up signs (the reference's best trick, use 1-2): scenes[].holds = [{who, sign: ["DON'T", "ANSWER", "BELL"], t0, t1,
+  card: {icon, title, text, key}}]. The kid raises the sign between t0 and t1 (a short time reference like "L9" to "L9e+0.5"),
+  max 3 lines of max 7 letters, and the clue card appears for exactly that time. Signs only in the classroom scene.
+- A voice with no body (a radio, an intercom): extra_cast: {"radio": {"offscreen": true, "sub": "#4ade80"}} at the top level,
+  and give each of its lines "tag": "POLICE RADIO". It never counts as one of the 3 speaking kids.
 - sfx: [{t, type}] with type ring | knock | creak | hit | footsteps | buzz. fx: [{t, type: flash|red, dur}] on the big scare.
 - overlay: {part, chose (the option viewers picked for this part, omit for part 1), stamp ("FRIDAY · 1:15 AM" style), cards, choice}.
 
+The vote card at the end is automatic (frozen blurred frame, green and red buttons with your aWhy/bWhy reasons).
 Return ONE JSON object with exactly the structure of the example (series, premise, rule, part, lines, scenes, fx, sfx, overlay)."""
 
 

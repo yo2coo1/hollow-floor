@@ -32,4 +32,15 @@ assert all(b - a <= 3.51 for a, b in zip(ts, ts[1:])), ts
 rl = [{"who": "radio", "to": "mara", "t0": 2.0, "t1": 3.0}, {"who": "mara", "t0": 3.2, "t1": 4.0}]
 rs = toon_build.auto_shots({"cast": {"radio": {"offscreen": True}, "mara": {}}}, rl, [{"t0": 0}], 6.0)
 assert not any(s.get("on") == "radio" for s in rs), rs
+# hallway: nobody is lit there, so only its authored cameras (never a close-up), and they alternate
+hl = [{"who": "mara", "t0": 6.0, "t1": 7.0}, {"who": "dev", "t0": 7.2, "t1": 8.2}, {"who": "tess", "t0": 8.4, "t1": 9.4}]
+hs = toon_build.auto_shots({}, hl, [{"t0": 0, "set": "classroom"}, {"t0": 5.0, "set": "hallway"}], 12.0)
+assert not any(s["type"] in ("close", "react") for s in hs if s["t"] >= 5.0), hs
+assert [s["type"] for s in hs if s["t"] >= 5.5][:2] != ["exit", "exit"], hs
+# signs: classroom only, cast member, short lines, with a clue card; an offscreen voice needs its tag
+sg = {**good, "scenes": [{"t0": 0, "set": "classroom", "focus": "door", "stage": {"mara": {"at": [0, 0]}},
+      "holds": [{"who": "mara", "sign": ["DON'T", "ANSWER", "THE BELL AGAIN"], "t0": 1, "t1": 3}]}], "extra_cast": {"radio": {"offscreen": True}}}
+sp = " | ".join(series.episode_problems(sg, cast))
+for needle in ("1-3 lines of at most 8 letters", "clue card with a red key word", "radio is offscreen"):
+    assert needle in sp, (needle, sp)
 print("toon self-check: OK")
