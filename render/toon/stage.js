@@ -7,7 +7,7 @@
 //   poses: [{ who, t, pose }],                                           // change pose in place (0.35 s blend)
 //   lines: [{ who, to, t0, t1, words: [{ w, t0, t1 }] }],                // speech: drives talking heads + who looks at whom
 //   env: [0..1 per frame], envFps: 24,                                   // loudness of the voice track, for the mouth
-//   holds: [{ who, sign: ['IT', 'HEARS', 'YOU'] }],
+//   holds: [{ who, sign: ['IT', 'HEARS', 'YOU'], t0, t1 }],   // arms up with the sign between t0 and t1 (no times = the whole scene)
 //   monster: { at: [x, z], show: [[t, 0|1]], move: [[t, x, z]] },
 //   door: [[t, 0..1]],                                                    // door open amount
 //   shots: [{ t, type: 'close'|'over'|'wide'|'insert'|'pov', on, from, spot, fov, push, shake, glide: s, sweep }],  // glide = eased slide from the previous shot, sweep = bend the path past a point/spot
@@ -32,7 +32,7 @@ function signMesh(lines) {
   g.fillStyle = '#f6f4ec'; g.fillRect(0, 0, 256, 320); g.fillStyle = '#16151b'; g.textAlign = 'center'; g.textBaseline = 'middle';
   const n = lines.length; lines.forEach((l, i) => { g.font = `${l.length > 5 ? 52 : 74}px 'HF Brand'`; g.fillText(l, 128, 320 * (i + 1) / (n + 1)); });
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.38), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+  return new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.38), new THREE.MeshBasicMaterial({ map: tex, color: '#b9b9c4' }));
 }
 
 export function buildToon(spec, aspect) {
@@ -53,7 +53,9 @@ export function buildToon(spec, aspect) {
     const ry = typeof s.face === 'number' ? s.face : null;
     info[who] = { home: s.at, face: s.face ?? spec.focus ?? 'door', ry, pose: s.pose || 'stand', seed: Object.keys(C).length };
   }
-  for (const h of spec.holds || []) { const m = signMesh(h.sign); C[h.who].spine.add(m); m.position.set(0, 0.4, 0.24); info[h.who].pose = 'window'; }
+  // hold-up signs: the sign shows (and the arms go up) only between t0 and t1, so a kid can swap signs by hand
+  const holds = (spec.holds || []).map(h => { const m = signMesh(h.sign); C[h.who].spine.add(m); m.position.set(0, 0.4, 0.24); m.visible = false; return { ...h, m, t0: h.t0 ?? 0, t1: h.t1 ?? 1e9 }; });
+  const poseEvents = [...(spec.poses || []), ...holds.flatMap(h => [{ who: h.who, t: h.t0, pose: 'window' }, { who: h.who, t: h.t1, pose: info[h.who].pose }])].sort((a, b) => a.t - b.t);
   let monster = null;
   if (spec.monster) { monster = shade(spec.monster); scene.add(monster); }
 
@@ -66,7 +68,7 @@ export function buildToon(spec, aspect) {
     return { p, walking };
   };
   const poseAt = (who, t) => {
-    const ev = (spec.poses || []).filter(e => e.who === who && e.t <= t);
+    const ev = poseEvents.filter(e => e.who === who && e.t <= t);
     const last = ev[ev.length - 1], prev = ev[ev.length - 2];
     if (!last) return { name: info[who].pose, prev: info[who].pose, k: 1 };
     return { name: last.pose, prev: prev ? prev.pose : info[who].pose, k: smooth((t - last.t) / 0.35) };
@@ -77,6 +79,7 @@ export function buildToon(spec, aspect) {
   const fwd = (who) => new THREE.Vector3(0, 0, 1).applyQuaternion(C[who].root.quaternion);
 
   function placeCast(t) {
+    for (const h of holds) h.m.visible = t >= h.t0 + 0.15 && t < h.t1 - 0.1;
     for (const who of Object.keys(C)) {
       const c = C[who], { p, walking } = posAt(who, t);
       c.root.position.set(p[0], 0, p[1]);

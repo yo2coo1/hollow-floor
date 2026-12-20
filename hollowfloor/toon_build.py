@@ -6,6 +6,8 @@ Episode JSON (one part of a series):
   lines:   [{who, to?, say, mood?, gap?, shot?}]   spoken in order; gap = silence before the line (default 0.25 s,
            negative = cut in early / interrupt); mood = calm|tense|scared|panic|whisper; shot = force a camera
   scenes:  [{t0: "L0", set, setOpts, focus, stage, moves, poses, door, monster, exposure, lookAt}]
+  scenes[].holds: [{who, sign: ["IT", "HEARS", "YOU"], t0, t1, card?: {icon, title, text, key}}]  sign held up between t0 and t1,
+           card = its clue card, synced to the sign
   shots / fx / sfx / overlay.cards: optional; times may be numbers or references:
            "L3" start of line 3, "L3e" its end, "w:radio" first time a word is spoken, "end" end of the last line,
            each with an optional +/- offset ("L3e+0.4")
@@ -138,6 +140,10 @@ def build_episode(ep_path, out_mp4, scale=1.0, still=None, cast=None):
     for s in scenes:
         s["t0"] = float(s.get("t0", 0))
     ov = resolve(ep.get("overlay", {}), lines, words, end)
+    for sc in scenes:  # a hold-up sign with a "card" gets its clue card for exactly as long as the sign is up
+        for h in sc.get("holds", []):
+            if h.get("card"):
+                ov.setdefault("cards", []).append({"t0": h["t0"], "t1": h["t1"], **h["card"]})
     ov["colors"] = {who: c.get("sub", "#ffffff") for who, c in ep["cast"].items()}
     if ov.get("choice"):
         ov["choice"].setdefault("t0", round(max(end + 0.5, duration - 3.5), 2))  # the end card is the very last thing: it holds the final 3.5 s

@@ -57,8 +57,9 @@ function partCard(ctx, part, chose, t, W, H) {
 function clueCard(ctx, cards, t, W, H) {
   const c = (cards || []).find(c => t >= c.t0 && t < c.t1);
   if (!c) return;
+  const fadeIn = Math.min(1, (t - c.t0) / 0.33), fadeOut = Math.min(1, (c.t1 - t) / 0.25);  // reference: ~8 frames in, ~6 out
   const s = pop(t, c.t0, 0.22), w = W * 0.66, h = W * 0.19, x = W * 0.06, y = H * 0.1;
-  ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.scale(s, s); ctx.translate(-w / 2, -h / 2);
+  ctx.save(); ctx.globalAlpha = Math.min(fadeIn, fadeOut); ctx.translate(x + w / 2, y + h / 2); ctx.scale(s, s); ctx.translate(-w / 2, -h / 2);
   ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = W * 0.02; ctx.shadowOffsetY = W * 0.008;
   roundRect(ctx, 0, 0, w, h, W * 0.03); ctx.fillStyle = '#fbfaf6'; ctx.fill(); ctx.shadowColor = 'transparent';
   ctx.lineWidth = W * 0.006; ctx.strokeStyle = '#17151d'; ctx.stroke();
