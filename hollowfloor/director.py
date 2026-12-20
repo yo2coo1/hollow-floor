@@ -27,6 +27,13 @@ def _yaw(ch, t):
     return yaw
 
 
+def _look_at(scene, shot, t, x, y, z, fx, fz):
+    """Where an ots/pov shot looks: shot["at"], else 4 m straight ahead (writer plans sometimes leave "at" out)."""
+    if "at" in shot:
+        return locate(scene, shot["at"], t)[:3]
+    return x + fx * 4, y, z + fz * 4
+
+
 def locate(scene, name, t):
     """-> (x, y_top, z, yaw). y_top is a good look-at height (head for people)."""
     for c in scene.get("characters", []):
@@ -77,7 +84,7 @@ def camera(shot, scene, t_end):
                 break
         out.update(**cam)
     elif tpl == "ots":  # over the shoulder of target, looking at shot["at"]
-        lx, ly, lz, _ = locate(scene, shot["at"], tm)
+        lx, ly, lz = _look_at(scene, shot, tm, x, y, z, fx, fz)
         out.update(**{"from": [x - fx * 1.4 + rx * 0.6 * side, y + 0.2, z - fz * 1.4 + rz * 0.6 * side],
                       "to": [x - fx * 1.15 + rx * 0.55 * side, y + 0.18, z - fz * 1.15 + rz * 0.55 * side], "look": [lx, ly, lz]})
     elif tpl == "low":
@@ -88,7 +95,7 @@ def camera(shot, scene, t_end):
     elif tpl == "peephole":  # from just beyond a door, looking out through it
         out.update(**{"from": [x - fx * 0.25, 1.6, z - fz * 0.25], "look": [x - fx * 3, 1.55, z - fz * 3]})
     elif tpl == "pov":  # first-person: from target's eyes toward shot["at"]
-        lx, ly, lz, _ = locate(scene, shot["at"], tm)
+        lx, ly, lz = _look_at(scene, shot, tm, x, y, z, fx, fz)
         f0 = [x + fx * 0.3, y, z + fz * 0.3]
         out.update(**{"from": f0, "to": _creep(f0, [lx, ly, lz], 0.06), "look": [lx, ly, lz]})
     else:

@@ -18,6 +18,8 @@ def fake_write(con, llm=None):
     s["premise"] = f"Test premise number {n} about a different haunted thing {n * 7919}"
     sid = story.save(con, s); made.append(sid); return sid, None
 writer.write_one = fake_write
+from hollowfloor import pov_writer
+pov_writer.write_one = fake_write  # live format is "pov"
 pipeline.story_file = lambda sid: base
 
 def fake_render(con, sid, s, key):

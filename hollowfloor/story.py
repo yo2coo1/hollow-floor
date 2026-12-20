@@ -73,11 +73,16 @@ def check(story, con=None):
             p.append(f"{name}: content gate words {hit}")
     first = TAG.split(plain(parts["part1"]))[0].split(".")[0]
     if not re.search(r"\?|every (night|morning|day|time)|someone|something|never|don't|shouldn't|wasn't|nobody|no one|wrong|again|one more|keeps|appear", first.lower()):
-        p.append("part1: first sentence doesn't open a question or threat")
-    for b in ("part2A", "part2B"):
-        if not plain(parts[b]).lower().startswith(("last time", "previously", "yesterday")):
-            p.append(f"{b}: must open with a one-line recap")
+        p.append("part1: first sentence doesn't open a question or threat (end it with '?' or use a word like "
+                 "'someone', 'something', 'never', 'wrong', 'again', 'nobody', 'keeps')")
     a, b2 = story["choices"]["A"]["label"], story["choices"]["B"]["label"]
+    for b, lab in (("part2A", a), ("part2B", b2)):
+        # the writer is told to recap live ("Okay. The chair asked me to sit. So I'm sitting."), so a recap is the choice
+        # taken named in the opening words; the old "Last time..." openings still count
+        start = plain(parts[b]).lower()
+        if not (start.startswith(("last time", "previously", "yesterday"))
+                or re.search(rf"\b{re.escape(lab.lower())}", " ".join(start.split()[:30]))):
+            p.append(f"{b}: must open with a one-line recap that names the choice taken ('{lab}')")
     for lab in (a, b2):
         if not re.fullmatch(r"[A-Za-z]{2,10}", lab):
             p.append(f"choice label '{lab}' must be one short word")
@@ -140,6 +145,10 @@ def cue_problems(story):
             n = spoken.count(word.lower())
             if n != 1:
                 p.append(f"{key}: cue word '{word}' is spoken {n} times (must be exactly once)")
+        have = plain(story["scripts"][key]).count("[scare]")
+        need = max([int(x) for x in re.findall(r'"scare(\d+)', json.dumps(scene))] or [0])
+        if need > have:
+            p.append(f"{key}: the scene uses scare{need} but the script has only {have} [scare] beat(s); add one")
     return p
 
 
@@ -215,6 +224,8 @@ def scene_problems(story):
         for a in sc.get("audio", []):
             if a.get("type") not in SFX_TYPES:
                 p.append(f"{key}: unknown sound '{a.get('type')}'")
+            if a.get("type") in ("footsteps", "buzz") and "until" not in a:
+                p.append(f"{key}: sound '{a['type']}' needs an \"until\" time (when it stops)")
         if pix:  # one picture per narrated beat; the monster must be drawn at least twice in Part 1 (owner 2026-12-09)
             pics = sc["pics"]
             if pics[0].get("t") != 0:
@@ -238,6 +249,8 @@ def scene_problems(story):
             if "tpl" in s:
                 if s["tpl"] not in SHOT_TPLS:
                     p.append(f"{key}: unknown shot template '{s['tpl']}'")
+                if s["tpl"] in ("ots", "pov") and "at" not in s:
+                    p.append(f"{key}: a '{s['tpl']}' shot needs \"at\" (what the camera looks at)")
                 for k in ("target", "at"):
                     if k in s and s[k] not in names:
                         p.append(f"{key}: shot {k} '{s[k]}' is not a prop name or character id")
