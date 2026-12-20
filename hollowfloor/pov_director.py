@@ -30,6 +30,13 @@ Part 2 starts where Part 1 ended (you by the way out, he holds them a few steps 
 """
 import random
 
+# monster faces and builds render/pov/pov.js can make (MONSTER_FORMS / MONSTER_BODIES there)
+MONSTER_FORMS = {"grin": "a long melted black grin with teeth and hollow glowing pin-point eyes",
+                 "blank": "no face at all: smooth skin with one seam down the middle",
+                 "eyes": "seven small glowing eyes scattered over the face and no mouth",
+                 "hollow": "a long black mouth hanging open that never closes, pin-point eyes"}
+MONSTER_BODIES = {"tall": "very tall and thin, arms past its knees", "hunched": "huge, broad and bent forward, arms hanging to the floor"}
+
 # What each place kind (render/pov/pov.js museum + places.js) shows, in plain words. ONLY these things exist there.
 PLACES = {
     "museum": ("a long hall of wax figures on plinths behind ropes, both sides",

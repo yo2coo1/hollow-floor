@@ -58,4 +58,9 @@ W.recent_places = lambda n=4: ["museum"]
 assert W.next_place() != "museum", "never the same place twice running"
 W.recent_places = _rp
 assert "hospital ward" in D.screen({"you": "me", "place": {"kind": "hospital"}, "beats": [S("me", "Hello?")]})[0]["see"]
+_old = {"place": "museum", "cast": {"her": {"voice": "af_bella", "look": {"top": "#3366aa", "hair": "#222"}}, "monster": {"form": "grin", "body": "tall"}}}
+_new = {"you": "me", "place": {"kind": "museum"}, "cast": {"me": {}, "her": {"voice": "af_bella", "look": {"top": "#3366aa"}}, "monster": {"kind": "monster", "form": "grin"}}}
+assert len(W.repeat_problems(_new, _old)) == 3, "same place, same monster, same person are all flagged"
+_new = {"you": "me", "place": {"kind": "subway"}, "cast": {"me": {}, "him": {"voice": "am_adam", "look": {"top": "#aa7733", "hair": "#ddd"}}, "monster": {"kind": "monster", "form": "eyes", "body": "hunched"}}}
+assert W.repeat_problems(_new, _old) == [] and W.repeat_problems(_new, None) == []
 print("pov self-check: OK")

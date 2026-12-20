@@ -429,6 +429,9 @@ def pov_story_problems(story, con=None):
     places = CONFIG.get("pov", {}).get("places", ["museum"])
     if story.get("place", {}).get("kind") not in places:
         p.append(f"place.kind must be one of {places}")
+    for who, c in story.get("cast", {}).items():
+        if c.get("kind") == "monster" and (c.get("form", "grin") not in pov_director.MONSTER_FORMS or c.get("body", "tall") not in pov_director.MONSTER_BODIES):
+            p.append(f"cast.{who}: monster form must be one of {sorted(pov_director.MONSTER_FORMS)} and body one of {sorted(pov_director.MONSTER_BODIES)}")
     for key in POV_PARTS:
         if key not in story.get("parts", {}):
             p.append(f"{key}: missing"); continue

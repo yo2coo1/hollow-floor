@@ -9,7 +9,7 @@
 //   jolts: [t],                         a flinch: quick kick of the view that settles in ~0.4 s
 //   beam:  [[t, 0|1]],                  flashlight on/off
 //   leftHand: [[t, 'none'|'held'|'empty']],  'held' = her hand in yours, 'empty' = your open hand, raised and looked at
-//   cast:  { who: { look: {...character()}, dress?, scale?, kind?: 'monster' } },
+//   cast:  { who: { look: {...character()}, dress?, scale?, kind?: 'monster', form?: MONSTER_FORMS, body?: MONSTER_BODIES } },
 //   stage: { who: { at: [x, z], face?: radians, hide?: [[t, 0|1]] } },
 //   moves: [{ who, t0, t1, to: [x, z], run? }],
 //   lines: [{ who, t0, t1, words: [{ w, t0, t1 }] }], env: [0..1 per frame], envFps,
@@ -151,14 +151,17 @@ function person(look, { dress = false, scale = 1.36 } = {}) {
 }
 
 // the tall one: impossibly tall and thin, black suit, grey wax skin, a long melted smile
-function tallOne(look = MONSTER_LOOK.museum) {
+// the monster: one per story set, never the same twice running (owner 2026-12-20). form = the face, body = the build.
+export const MONSTER_FORMS = ['grin', 'blank', 'eyes', 'hollow'], MONSTER_BODIES = ['tall', 'hunched'];
+function tallOne(look = MONSTER_LOOK.museum, form = 'grin', body = 'tall') {
+  look = { ...MONSTER_LOOK.museum, ...look };
   const skin = look.skin;
   const c = character({ top: look.top, pants: look.pants, skin, hair: '#151518', hairStyle: 'short', eye: '#050505', shoes: '#0b0b0d' });
-  c.root.scale.set(1.05, 2.05, 1.05);   // ~2.6 m and thin
+  c.root.scale.set(...(body === 'hunched' ? [1.8, 1.6, 1.8] : [1.05, 2.05, 1.05]));   // ~2.6 m and thin, or bent over and broad
   c.headG.scale.set(1.0, 0.62, 1.0);    // undo most of the stretch on the head, keep it a little long
   // hollow black eyes with a pin-point of cold light in each (bloom makes them glow in the dark)
   for (const e of c.eyes) { e.socket.scale.setScalar(0.95); e.socket.children[0].material = mat('#08070a', { roughness: 1 }); e.pupil.material = mat('#fff4d6', { emissive: '#fff1c4', emissiveIntensity: 3 }); }
-  for (const a of c.arms) a.shoulder.scale.set(0.9, 1.3, 0.9);   // arms too long for him, hands hanging past the knees
+  for (const a of c.arms) a.shoulder.scale.set(0.9, body === 'hunched' ? 1.9 : 1.3, 0.9);   // arms too long for him, hands hanging past the knees
   // cracks in the wax: thin dark seams over the brow and down one cheek
   for (const [x, y, r, l] of [[-0.03, 0.1, 0.5, 0.09], [0.05, 0.12, -0.3, 0.07], [0.085, -0.02, 0.15, 0.1]]) { const k = mesh(new THREE.BoxGeometry(0.006, l, 0.006), '#3b342c', { outline: 0, shadow: false }); k.position.set(x, y, 0.14); k.rotation.z = r; c.headG.add(k); }
   for (const b of c.brows) { b.b.material = mat('#1a1a1e'); b.b.scale.set(1.6, 1.5, 1.6); }   // heavy brows, set angry in update()
@@ -174,6 +177,25 @@ function tallOne(look = MONSTER_LOOK.museum) {
   const neck = mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.16, 16), skin, { outline: 0.003 }); neck.position.set(0, 0.06, 0); c.neck.add(neck);
   const collar = mesh(new THREE.CylinderGeometry(0.085, 0.1, 0.04, 18), look.collar, { outline: 0.003 }); collar.position.set(0, -0.01, 0); c.neck.add(collar);
   c.mouth.material = mat('#0a0405');
+  // the other faces replace the melted grin
+  const face = c.headG.children.filter(k => k.position.z > 0.12);   // grin, teeth, cracks, drips
+  if (form !== 'grin') for (const k of face) k.visible = false;
+  if (form === 'blank') {   // no face at all: smooth skin, one seam down the middle
+    for (const e of c.eyes) e.socket.visible = false;
+    for (const b of c.brows) b.b.visible = false;
+    c.mouthG.visible = false;
+    const seam = mesh(new THREE.BoxGeometry(0.005, 0.2, 0.005), '#2a2622', { outline: 0, shadow: false }); seam.position.set(0, 0.0, 0.158); c.headG.add(seam);
+  } else if (form === 'eyes') {   // too many eyes, all open, all lit, no mouth
+    c.mouthG.visible = false;
+    for (const [x, y, r] of [[-0.06, -0.05, 0.022], [0.065, -0.06, 0.018], [0, -0.09, 0.02], [-0.03, 0.1, 0.016], [0.04, 0.11, 0.019], [0.1, 0.02, 0.014], [-0.1, 0.03, 0.015]]) {
+      const pit = mesh(new THREE.SphereGeometry(r, 14, 10), '#08070a', { outline: 0.002 }); pit.position.set(x, y, 0.15 - Math.abs(x) * 0.2); pit.scale.z = 0.5; c.headG.add(pit);
+      const glint = new THREE.Mesh(new THREE.SphereGeometry(r * 0.35, 10, 8), mat('#fff4d6', { emissive: '#fff1c4', emissiveIntensity: 3 })); glint.position.set(x, y, 0.16 - Math.abs(x) * 0.2); c.headG.add(glint);
+    }
+  } else if (form === 'hollow') {   // a long black open mouth that never closes
+    const gape = mesh(new THREE.SphereGeometry(0.06, 20, 14), '#050304', { outline: 0.002 }); gape.scale.set(0.8, 1.6, 0.35); gape.position.set(0, -0.06, 0.15); c.headG.add(gape);
+    c.mouthG.visible = false; c.gape = gape;
+  }
+  c.form = form; c.body = body;
   return c;
 }
 
@@ -254,7 +276,7 @@ export function buildPov(spec, aspect) {
   // cast
   const C = {}, info = {};
   for (const [who, c] of Object.entries(spec.cast || {})) {
-    const ch = c.kind === 'monster' ? tallOne(MONSTER_LOOK[spec.set] || MONSTER_LOOK.museum) : person(c.look || {}, { dress: c.dress, scale: c.scale ?? 1.36 });
+    const ch = c.kind === 'monster' ? tallOne({ ...(MONSTER_LOOK[spec.set] || MONSTER_LOOK.museum), ...(c.look || {}) }, c.form, c.body) : person(c.look || {}, { dress: c.dress, scale: c.scale ?? 1.36 });
     scene.add(ch.root); C[who] = ch;
     const st = (spec.stage || {})[who] || { at: [0, -5] };
     info[who] = { home: st.at, face: st.face, hide: st.hide, seed: Object.keys(C).length * 3 };
@@ -357,6 +379,8 @@ export function buildPov(spec, aspect) {
         for (const e of c.eyes) { e.pupil.scale.setScalar(0.45); e.lid.visible = false; }   // no lids: the hollows never blink
         const tw = Math.floor(t / 0.7), r = Math.sin(tw * 12.9898) * 43758.5453 % 1;   // the head snaps to a new tilt now and then, wrong-angled
         c.headG.rotation.z = (Math.abs(r) > 0.55 ? Math.sign(r) * 0.38 : 0.12) + Math.sin(t * 40) * 0.01;
+        if (c.body === 'hunched') { c.spine.rotation.x = 0.55; c.neck.rotation.x = -0.5; }   // bent over, face still up at you
+        if (c.gape) c.gape.scale.y = 1.6 + talk * 0.5;
         const held = (spec.grabs || []).find(g => g.by === who && t >= g.t && !(t >= g.until));
         if (held) { const a = c.arms[0]; a.shoulder.rotation.x = -0.6; a.shoulder.rotation.z = -0.4; a.elbow.rotation.x = -0.25; }   // hand on her shoulder
       } else if (round) c.mouth.scale.x *= 0.6;

@@ -1,7 +1,7 @@
 """First-person POV episode builder: dialogue -> per-line voices -> word timings -> one continuous take (render/pov).
 
 Episode JSON (no narrator: "you" are the camera and speak as one of the cast; "you": "guard" names that role):
-  cast:   {who: {voice, pitch, speed, sub (caption colour), look: {...}, dress?, kind?: 'monster'}}
+  cast:   {who: {voice, pitch, speed, sub (caption colour), look: {...}, dress?, kind?: 'monster', form?, body?}}
   lines:  [{who, say, mood?, gap? | at?}]       at = fixed start time (seconds or a reference)
   pov:    {walk, look, shake, jolts, beam, leftHand, stage, moves, faces, grabs, reach, fx, ...}  (see render/pov/pov.js)
   sound:  {beds: [...], cues: [{name, t, gain, hit?}], surface: 'step_tile', step_gain}
@@ -92,7 +92,7 @@ def build(ep_path, out_mp4, scale=1.0, still=None):
     env = [float(np.sqrt(np.mean(x[i:i + hop] ** 2))) for i in range(0, len(x), hop)]
     peak = max(1e-6, float(np.percentile(env, 95)))
     env = [round(min(1.0, e / peak) ** 0.7, 3) for e in env]
-    cast = {who: {k: c[k] for k in ("look", "dress", "kind", "scale") if k in c} for who, c in ep["cast"].items() if who != ep.get("you")}
+    cast = {who: {k: c[k] for k in ("look", "dress", "kind", "scale", "form", "body") if k in c} for who, c in ep["cast"].items() if who != ep.get("you")}
     spec = {"engine": "pov", "duration": duration, "fps": fps, **pov, "steps": steps, "cast": cast,
             "lines": lines, "env": env, "envFps": fps, "overlay": ov, "exposure": ep.get("exposure", 1.5),
             "quality": ep.get("quality", {"scale": 1, "bloom": True})}

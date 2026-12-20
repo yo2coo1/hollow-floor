@@ -79,6 +79,44 @@ def recent_places(n=4):
     return out
 
 
+def recent_sets(n=3):
+    """Who and what the newest POV story sets used: so the next set gets new people and a new monster (owner 2026-12-20)."""
+    out = []
+    for f in sorted((ROOT / "stories").glob("*.json"), reverse=True):
+        try:
+            st = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        if st.get("engine") != "pov":
+            continue
+        cast = {w: {k: c.get(k) for k in ("voice", "look", "form", "body") if c.get(k)} for w, c in st.get("cast", {}).items() if w != st.get("you")}
+        out.append({"place": st.get("place", {}).get("kind"), "cast": cast})
+        if len(out) >= n:
+            break
+    return out
+
+
+def repeat_problems(s, last):
+    """What the new story copies from the last set (place, monster face or build, a person's voice or clothes)."""
+    if not last:
+        return []
+    p = []
+    if s.get("place", {}).get("kind") == last.get("place"):
+        p.append(f"use a different place than the last story ({last['place']})")
+    mon = lambda cast: next((c for c in cast.values() if c.get("kind") == "monster" or "form" in c), {})
+    m_new, m_old = mon(s.get("cast", {})), mon(last["cast"])
+    if m_new.get("form", "grin") == m_old.get("form", "grin") and m_new.get("body", "tall") == m_old.get("body", "tall"):
+        p.append(f"the monster must look different from the last story's (form {m_old.get('form', 'grin')}, body {m_old.get('body', 'tall')}): change its form or body")
+    people = [c for w, c in s.get("cast", {}).items() if c.get("kind") != "monster" and w != s.get("you")]
+    old = [c for c in last["cast"].values() if not ("form" in c or c.get("kind") == "monster")]
+    for c in people:
+        for o in old:
+            if c.get("look", {}).get("top") == o.get("look", {}).get("top") or (c.get("voice") == o.get("voice") and c.get("look", {}).get("hair") == o.get("look", {}).get("hair")):
+                p.append("the people you meet must be new: different clothes, hair and voice from the last story's cast")
+                break
+    return p
+
+
 def next_place():
     """The place used longest ago (never used counts as oldest)."""
     places, recent = CONFIG.get("pov", {}).get("places", ["museum"]), recent_places(8)
@@ -97,7 +135,11 @@ premise, idea, outline, you, place, cast, parts with beats, choices, titles, thu
 Idea: {json.dumps(idea)}
 Cast: "you" is always voice "am_liam" with sub "#ffffff" and NO look (you have no body on screen). One or two other people:
 voice from {VOICES}, a caption colour "sub" (not white or red), a "look" {{top, pants, hair, hairStyle one of {HAIR}, skin}}
-in hex colours and optional "dress": true. The monster: {{"voice": "am_onyx", "pitch": 0.8, "fx": "monster", "sub": "#ff4a4a", "kind": "monster"}}.
+in hex colours and optional "dress": true. The monster: {{"voice": "am_onyx", "pitch": 0.8, "fx": "monster", "sub": "#ff4a4a", "kind": "monster", "form": one of
+{json.dumps(pov_director.MONSTER_FORMS)}, "body": one of {json.dumps(pov_director.MONSTER_BODIES)}, "look": {{"top", "pants", "skin"}} hex colours that fit
+who it is here}}. Lines may describe its face and build, never anything else about it.
+EVERY STORY SET IS NEW: new people (role, clothes, hair, voice) and a new monster (form/body/colours) unlike these recent sets:
+{json.dumps(recent_sets())}
 Length: every part must last {62}-{75} seconds. Each spoken word is about
 0.31 s; silent beats (walk, sound, meet, flee...) take their seconds. Part 1 is about 75-95 spoken words plus ~30 s of
 silent beats; a Part 2 needs MORE: about 14-18 lines (130-160 words) plus 15-25 s of silent beats (pause, glance, sound, walk,
@@ -277,6 +319,8 @@ def write_one(con, llm=_llm, min_score=7):
     from .writer import score
     recent = [{"premise": r[0], "title": r[1]} for r in con.execute("SELECT premise, title FROM stories ORDER BY id DESC LIMIT 5")]
     kind = next_place()
+    last = (recent_sets(1) or [None])[0]
+    check = lambda s: story.all_problems(s, con) + repeat_problems(s, last)
     for idea in ideas(con, llm, kind=kind)[:4]:
         problems = None
         for attempt in range(3):
@@ -284,13 +328,13 @@ def write_one(con, llm=_llm, min_score=7):
                 s = llm(_prompt(idea, recent, problems, kind), temperature=0.8)
                 s["engine"] = "pov"; s.setdefault("place", {})["kind"] = kind
                 _tidy(s); _pad(s)
-                problems = story.all_problems(s, con)
+                problems = check(s)
                 for _ in range(3):  # parts the wrong length get narrow repair passes first
                     if not any(LONG.search(x) for x in problems):
                         break
                     s = _fit(s, problems, llm)
                     _tidy(s); _pad(s)
-                    problems = story.all_problems(s, con)
+                    problems = check(s)
             except Exception as e:  # a malformed answer is a failed attempt, not a failed run
                 problems = [f"the JSON did not match the example's structure ({type(e).__name__}: {e}); copy its structure exactly"]
             if not problems:
@@ -298,7 +342,7 @@ def write_one(con, llm=_llm, min_score=7):
                     problems = screen_problems(s, llm)
                     if problems:  # rewrite only the flagged lines, then look again
                         s = _mend(s, problems, llm); _tidy(s)
-                        problems = story.all_problems(s, con) or screen_problems(s, llm)
+                        problems = check(s) or screen_problems(s, llm)
                 except Exception as e:  # the editor being busy is not a reason to post a story nobody checked
                     problems = [f"continuity check unavailable ({type(e).__name__})"]
             if not problems:
