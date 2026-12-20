@@ -133,6 +133,8 @@ def _inworld_say(text, voice, mood, monster=False):
     import urllib.request
     from .config import secret
     vid = CONFIG["voice"].get("inworld_voices", {}).get(voice, voice)
+    if re.fullmatch(r"[ab][fm]_\w+", vid):  # an unmapped Kokoro role voice (old v1 stories): Inworld has no such id, so use its voice of the same gender
+        vid = "Ashley" if vid[1] == "f" else "Alex"
     style = INWORLD_MONSTER if monster and mood in ("calm", "tense") else INWORLD_STYLE[mood]
     body = {"text": f"{style} {text}", "voiceId": vid, "modelId": CONFIG["voice"].get("inworld_model", "inworld-tts-2"),
             "audioConfig": {"audioEncoding": "LINEAR16", "sampleRateHertz": SR, "speakingRate": 0.95 if monster else CONFIG["voice"].get("inworld_rate", 1.0)}, "deliveryMode": "CREATIVE" if mood == "panic" else "BALANCED"}
