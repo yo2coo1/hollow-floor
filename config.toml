@@ -29,8 +29,13 @@ words_max = 225
 [voice]
 engine = "inworld"   # owner 2026-12-20: Inworld TTS-2 voices (INWORLD_API_KEY); without the key it falls back to "chatterbox"
 inworld_model = "inworld-tts-2"
+inworld_rate = 1.1   # speakingRate (0.5-1.5); the monster speaks at 0.95
+secs_per_word = 0.34   # spoken length estimate per word for the writer and gate (Chatterbox measured 0.31, Inworld at 1.1x ~0.34)
 # cast voice names (Kokoro ids the writer picks) -> Inworld voices; check them against the voice list
 inworld_voices = { am_liam = "Alex", af_bella = "Ashley", af_nicole = "Ashley", am_onyx = "Dennis" }
+# who the POV writer may cast (Inworld voice -> the free voice used if Inworld is unavailable); a new set never reuses the last set's voices
+inworld_people = { Zoe = "af_nicole", Chloe = "af_sarah", Mia = "af_bella", Riley = "af_nicole", Dana = "af_sarah", Niamh = "bf_emma", Hazel = "af_bella", Aoife = "bf_emma", Casey = "am_adam", Daniel = "am_eric", Harry = "bm_lewis", Ryan = "am_eric", Dante = "am_adam", Hank = "bm_george", Vinny = "am_eric", Jason = "am_adam" }
+inworld_monsters = { Victor = "am_onyx", Lucian = "am_onyx", Morgana = "am_onyx", Dominus = "am_onyx", Sebastian = "am_onyx", Malcolm = "am_onyx", Veronica = "am_onyx", Snik = "am_onyx" }
 voice_id = "am_liam"     # owner 2026-11-15: a young man, not the deep voice (Chatterbox copies this Kokoro voice)
 rate = "-8%"
 pitch = "-4Hz"

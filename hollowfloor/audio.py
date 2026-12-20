@@ -122,7 +122,8 @@ def loudness_gain(raw, target=-14):
 
 def finish(raw, out_wav, gain_db):
     """Gain to target, then a limiter at about -1.5 dBFS catches the scare-hit peaks (loudnorm's linear mode refuses when peaks are high)."""
-    af = f"volume={gain_db:.2f}dB,alimiter=limit=0.78:level=false:attack=2:release=60"
+    # resample BEFORE the limiter and a fast attack: Inworld's crisp consonants slipped past the old chain to 0 dBFS (2026-12-20)
+    af = f"volume={gain_db:.2f}dB,aresample=48000,alimiter=limit=0.75:level=false:attack=0.5:release=60"
     subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(raw), "-af", af, "-ar", "48000", str(out_wav)], check=True)
     Path(raw).unlink()
 

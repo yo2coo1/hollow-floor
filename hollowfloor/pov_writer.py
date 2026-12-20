@@ -89,7 +89,7 @@ def recent_sets(n=3):
             continue
         if st.get("engine") != "pov":
             continue
-        cast = {w: {k: c.get(k) for k in ("voice", "look", "form", "body") if c.get(k)} for w, c in st.get("cast", {}).items() if w != st.get("you")}
+        cast = {w: {k: c.get(k) for k in ("voice", "look", "form", "body", "kind") if c.get(k)} for w, c in st.get("cast", {}).items() if w != st.get("you")}
         out.append({"place": st.get("place", {}).get("kind"), "cast": cast})
         if len(out) >= n:
             break
@@ -107,11 +107,13 @@ def repeat_problems(s, last):
     m_new, m_old = mon(s.get("cast", {})), mon(last["cast"])
     if m_new.get("form", "grin") == m_old.get("form", "grin") and m_new.get("body", "tall") == m_old.get("body", "tall"):
         p.append(f"the monster must look different from the last story's (form {m_old.get('form', 'grin')}, body {m_old.get('body', 'tall')}): change its form or body")
+    if m_new.get("voice") and m_new.get("voice") == m_old.get("voice"):
+        p.append(f"the monster needs a different voice from the last story's ({m_old['voice']})")
     people = [c for w, c in s.get("cast", {}).items() if c.get("kind") != "monster" and w != s.get("you")]
     old = [c for c in last["cast"].values() if not ("form" in c or c.get("kind") == "monster")]
     for c in people:
         for o in old:
-            if c.get("look", {}).get("top") == o.get("look", {}).get("top") or (c.get("voice") == o.get("voice") and c.get("look", {}).get("hair") == o.get("look", {}).get("hair")):
+            if c.get("look", {}).get("top") == o.get("look", {}).get("top") or c.get("voice") == o.get("voice"):
                 p.append("the people you meet must be new: different clothes, hair and voice from the last story's cast")
                 break
     return p
@@ -134,14 +136,14 @@ Write the full story for this idea as ONE JSON object with the same keys and str
 premise, idea, outline, you, place, cast, parts with beats, choices, titles, thumbs, thumbnail_text, caption, hashtags).
 Idea: {json.dumps(idea)}
 Cast: "you" is always voice "am_liam" with sub "#ffffff" and NO look (you have no body on screen). One or two other people:
-voice from {VOICES}, a caption colour "sub" (not white or red), a "look" {{top, pants, hair, hairStyle one of {HAIR}, skin}}
-in hex colours and optional "dress": true. The monster: {{"voice": "am_onyx", "pitch": 0.8, "fx": "monster", "sub": "#ff4a4a", "kind": "monster", "form": one of
+voice from {sorted(CONFIG["voice"].get("inworld_people", {})) or VOICES} (fit the voice to who they are), a caption colour "sub" (not white or red), a "look" {{top, pants, hair, hairStyle one of {HAIR}, skin}}
+in hex colours and optional "dress": true. The monster: {{"voice": one of {sorted(CONFIG["voice"].get("inworld_monsters", {})) or ["am_onyx"]}, "pitch": 0.8, "fx": "monster", "sub": "#ff4a4a", "kind": "monster", "form": one of
 {json.dumps(pov_director.MONSTER_FORMS)}, "body": one of {json.dumps(pov_director.MONSTER_BODIES)}, "look": {{"top", "pants", "skin"}} hex colours that fit
 who it is here}}. Lines may describe its face and build, never anything else about it.
 EVERY STORY SET IS NEW: new people (role, clothes, hair, voice) and a new monster (form/body/colours) unlike these recent sets:
 {json.dumps(recent_sets())}
 Length: every part must last {62}-{75} seconds. Each spoken word is about
-0.31 s; silent beats (walk, sound, meet, flee...) take their seconds. Part 1 is about 75-95 spoken words plus ~30 s of
+{CONFIG["voice"].get("secs_per_word", 0.31)} s; silent beats (walk, sound, meet, flee...) take their seconds. Part 1 is about 75-95 spoken words plus ~30 s of
 silent beats; a Part 2 needs MORE: about 14-18 lines (130-160 words) plus 15-25 s of silent beats (pause, glance, sound, walk,
 turn, flee, doors), because nobody walks the hall in it. Count before you answer.
 Part 1: starts with "arrive", builds dread with walking, noises and glances BEFORE anyone appears, someone you meet
@@ -226,7 +228,7 @@ def _fit(s, problems, llm):
     """Models write Part 2s far too short and shrink whatever they rewrite, so ask only for NEW beats to insert into
     the parts outside 62-75 s; every existing beat stays as it was. A help, never a new way to fail."""
     bad = {m.group(1): int(m.group(2)) for p in problems if (m := LONG.search(p))}
-    want = {k: round((68 - v) / 0.31 * 0.8) for k, v in bad.items() if v < 62}  # ~80% as words, the rest as silent beats
+    want = {k: round((68 - v) / CONFIG["voice"].get("secs_per_word", 0.31) * 0.8) for k, v in bad.items() if v < 62}  # ~80% as words, the rest as silent beats
     long_ = [k for k, v in bad.items() if v > 75]
     try:
         if want:

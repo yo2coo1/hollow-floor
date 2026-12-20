@@ -414,11 +414,11 @@ def episode_for(story, key):
 
 
 def pov_seconds(ep):
-    """Estimated length of a beat episode before voicing: silent beats + ~0.31 s a spoken word + the end card."""
+    """Estimated length of a beat episode before voicing: silent beats + [voice] secs_per_word a spoken word + the end card."""
     from . import pov_director
     t = 0.0
     for ln in pov_director.lines(ep):
-        t += ln.get("at", ln.get("gap", 0.25)) + 0.31 * len(ln.get("say", "").split())  # measured on Chatterbox lines
+        t += ln.get("at", ln.get("gap", 0.25)) + CONFIG["voice"].get("secs_per_word", 0.31) * len(ln.get("say", "").split())  # measured per engine
     return t + ep.get("tail", 1.6) + ep.get("card_seconds", 4.0)
 
 

@@ -91,6 +91,8 @@ _cbx = None
 
 def _ref(voice):
     """Reference clip Chatterbox copies a voice from: made once from the free Kokoro voice, so no outside recordings."""
+    v = CONFIG["voice"]
+    voice = {**v.get("inworld_people", {}), **v.get("inworld_monsters", {})}.get(voice, voice)   # an Inworld cast name -> its free stand-in
     f = ROOT / "models/refs" / f"{voice}.wav"
     if not f.exists():
         f.parent.mkdir(parents=True, exist_ok=True)
@@ -133,7 +135,7 @@ def _inworld_say(text, voice, mood, monster=False):
     vid = CONFIG["voice"].get("inworld_voices", {}).get(voice, voice)
     style = INWORLD_MONSTER if monster and mood in ("calm", "tense") else INWORLD_STYLE[mood]
     body = {"text": f"{style} {text}", "voiceId": vid, "modelId": CONFIG["voice"].get("inworld_model", "inworld-tts-2"),
-            "audioConfig": {"audioEncoding": "LINEAR16", "sampleRateHertz": SR}, "deliveryMode": "CREATIVE" if mood == "panic" else "BALANCED"}
+            "audioConfig": {"audioEncoding": "LINEAR16", "sampleRateHertz": SR, "speakingRate": 0.95 if monster else CONFIG["voice"].get("inworld_rate", 1.0)}, "deliveryMode": "CREATIVE" if mood == "panic" else "BALANCED"}
     req = urllib.request.Request("https://api.inworld.ai/tts/v1/voice", data=json.dumps(body).encode(), method="POST",
                                  headers={"Authorization": f"Basic {secret('INWORLD_API_KEY')}", "Content-Type": "application/json"})
     for attempt in range(3):
