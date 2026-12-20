@@ -80,8 +80,34 @@ CRAFT = f"""Craft (this channel is built for a community that finds the stories 
   Pacing: slow-burn = long held shots and dread, steady = default, frantic = quick cuts for panic stories."""
 
 
+def _json(text):
+    return json.loads(re.sub(r"^```(?:json)?|```$", "", text.strip()))
+
+
+def _claude(prompt):
+    """Claude (owner 2026-12-20: Claude Haiku 5.5 writes the stories). Returns parsed JSON."""
+    import anthropic
+    model = CONFIG.get("writer", {}).get("claude_model", "claude-haiku-5-5")
+    client = anthropic.Anthropic(api_key=secret("ANTHROPIC_API_KEY"), max_retries=4)
+    with client.messages.stream(model=model, max_tokens=32000, output_config={"effort": "medium"},
+                                system="You write original short horror stories for a video channel. Answer with ONE JSON object only.",
+                                messages=[{"role": "user", "content": prompt}]) as stream:
+        msg = stream.get_final_message()
+    if msg.stop_reason == "refusal":
+        raise RuntimeError(f"Claude declined the story request ({getattr(msg.stop_details, 'category', None)}); the next run tries again")
+    if msg.stop_reason == "max_tokens":
+        raise RuntimeError("Claude ran out of room writing the story; the next run tries again")
+    text = "".join(b.text for b in msg.content if b.type == "text")
+    try:
+        return _json(text)
+    except json.JSONDecodeError:  # stray words around the object
+        return _json(text[text.index("{"):text.rindex("}") + 1])
+
+
 def _llm(prompt, temperature=0.9):
-    """Gemini API (Google AI Studio free tier). Returns parsed JSON."""
+    """The story model: Claude when ANTHROPIC_API_KEY is set (config [writer] provider), else Gemini. Returns parsed JSON."""
+    if CONFIG.get("writer", {}).get("provider", "claude") == "claude" and secret("ANTHROPIC_API_KEY"):
+        return _claude(prompt)  # Haiku 5.5 takes no temperature: variety comes from the prompt
     key = secret("LLM_API_KEY")
     if not key:
         raise RuntimeError("LLM_API_KEY is empty: the story writer needs a free Gemini API key")
@@ -109,8 +135,7 @@ def _llm(prompt, temperature=0.9):
         time.sleep(30 * (attempt + 1))
     if not out:
         raise RuntimeError(f"Gemini busy or unavailable ({last}); the next run tries again")
-    text = out["candidates"][0]["content"]["parts"][0]["text"]
-    return json.loads(re.sub(r"^```(?:json)?|```$", "", text.strip()))
+    return _json(out["candidates"][0]["content"]["parts"][0]["text"])
 
 
 def _examples(exclude_type=None):

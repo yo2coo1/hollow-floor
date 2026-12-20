@@ -56,22 +56,42 @@ Rules:
   away on one spoken word, runs at you, and may take the person you met.
 - Advertiser-safe: no blood, gore, weapons, killing words, children, real people, self-harm, nothing suggestive.
 - Original: never retell a known creepypasta, film or game.
-- One place for all three parts (the camera never leaves it): the place kinds the renderer has are
-  {CONFIG.get('pov', {}).get('places', ['museum'])} (museum = a long abandoned WAX MUSEUM hall at night:
-  life-size wax figures on plinths behind red velvet ropes on both sides, a red carpet runner, tiled floor, green walls,
-  old brass wall lamps (most dead, a few dim ones that buzz and stutter), dust sheets, cobwebs, night windows, a dark far end; the exit doors are behind you. Only these
-  things exist: no paintings, frames, desks, shelves, keys, levers, panels, stairs or other rooms). Give it a story name
-  for the clock ("WAX MUSEUM", "MADAME VEIL'S WAX HALL"); the monster is one of the wax figures come alive.
+- One place for all three parts (the camera never leaves it); it is given below with the ONLY things that exist there:
+  no other furniture, keys, levers, panels, stairs or rooms. Its lamps are old: most dead, a few dim ones that buzz and
+  stutter. The exit doors are behind you. Give the place a story name for the clock (e.g. "ST. ANNE'S WARD C").
 """
 
 BEATS = pov_director.__doc__  # the beat list, as the director documents it
 
 
-def _prompt(idea, recent, problems=None):
+def recent_places(n=4):
+    """Place kinds of the newest POV stories, newest first (each story set gets a new place: owner 2026-12-20)."""
+    out = []
+    for f in sorted((ROOT / "stories").glob("*.json"), reverse=True):
+        try:
+            k = json.loads(f.read_text(encoding="utf-8")).get("place", {}).get("kind")
+        except ValueError:
+            continue
+        if k:
+            out.append(k)
+        if len(out) >= n:
+            break
+    return out
+
+
+def next_place():
+    """The place used longest ago (never used counts as oldest)."""
+    places, recent = CONFIG.get("pov", {}).get("places", ["museum"]), recent_places(8)
+    fresh = [p for p in places if p not in recent]
+    return random.choice(fresh) if fresh else max(places, key=recent.index)
+
+
+def _prompt(idea, recent, problems=None, kind="museum"):
     fix = "\n\nYour previous attempt had these problems; fix every one:\n- " + "\n- ".join(problems) if problems else ""
     v = CONFIG["video"]
     return f"""{RULES}
 {BEATS}
+THE PLACE (place.kind = "{kind}"): {pov_director.PLACES[kind][1]}. The monster here: {pov_director.PLACES[kind][2]}.
 Write the full story for this idea as ONE JSON object with the same keys and structure as the example (slug, story_type,
 premise, idea, outline, you, place, cast, parts with beats, choices, titles, thumbs, thumbnail_text, caption, hashtags).
 Idea: {json.dumps(idea)}
@@ -240,9 +260,10 @@ Return JSON {{"fix": [{{"part": "part2A", "n": 3, "say": "new words"}}, ...]}}""
     return s
 
 
-def ideas(con, llm=_llm, n=8):
+def ideas(con, llm=_llm, n=8, kind="museum"):
     used = [r[0] for r in con.execute("SELECT premise FROM stories")]
     out = llm(f"""{RULES}
+THE PLACE for these ideas: {pov_director.PLACES[kind][1]}. The monster: {pov_director.PLACES[kind][2]}.
 Give {n} new story ideas as JSON {{"ideas": [{{"premise": "...", "who_you_are": "...", "who_you_meet": "...",
 "the_monster": "...", "choice_a": "1-3 WORDS", "choice_b": "1-3 WORDS", "hook": 0-10, "originality": 0-10}}]}}.
 Do NOT reuse any of these premises: {json.dumps(used[-60:])}
@@ -255,12 +276,13 @@ def write_one(con, llm=_llm, min_score=7):
     """Returns (story id, path) of a new POV story that passed every gate."""
     from .writer import score
     recent = [{"premise": r[0], "title": r[1]} for r in con.execute("SELECT premise, title FROM stories ORDER BY id DESC LIMIT 5")]
-    for idea in ideas(con, llm)[:4]:
+    kind = next_place()
+    for idea in ideas(con, llm, kind=kind)[:4]:
         problems = None
         for attempt in range(3):
             try:
-                s = llm(_prompt(idea, recent, problems), temperature=0.8)
-                s["engine"] = "pov"
+                s = llm(_prompt(idea, recent, problems, kind), temperature=0.8)
+                s["engine"] = "pov"; s.setdefault("place", {})["kind"] = kind
                 _tidy(s); _pad(s)
                 problems = story.all_problems(s, con)
                 for _ in range(3):  # parts the wrong length get narrow repair passes first

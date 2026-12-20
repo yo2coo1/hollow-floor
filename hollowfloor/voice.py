@@ -117,9 +117,52 @@ def _cbx_say(text, voice, mood):
         return sf.read(out, dtype="float32")[0]
 
 
+# Inworld TTS-2 (owner 2026-12-20): delivery is steered by a bracketed instruction before the words
+INWORLD_STYLE = {"calm": "[say calmly in a quiet natural voice]", "tense": "[say tensely in a hushed nervous voice]",
+                 "scared": "[say fearfully with a shaky trembling voice]", "panic": "[shout in breathless panic]",
+                 "whisper": "[whisper]"}
+INWORLD_MONSTER = "[say slowly in a deep cold menacing rasp with long pauses]"
+
+
+def _inworld_say(text, voice, mood, monster=False):
+    """One line from Inworld TTS-2 (REST, key from INWORLD_API_KEY). Cast voices may be Kokoro names: [voice] inworld_voices maps them."""
+    import base64
+    import io
+    import urllib.request
+    from .config import secret
+    vid = CONFIG["voice"].get("inworld_voices", {}).get(voice, voice)
+    style = INWORLD_MONSTER if monster and mood in ("calm", "tense") else INWORLD_STYLE[mood]
+    body = {"text": f"{style} {text}", "voiceId": vid, "modelId": CONFIG["voice"].get("inworld_model", "inworld-tts-2"),
+            "audioConfig": {"audioEncoding": "LINEAR16", "sampleRateHertz": SR}, "deliveryMode": "CREATIVE" if mood == "panic" else "BALANCED"}
+    req = urllib.request.Request("https://api.inworld.ai/tts/v1/voice", data=json.dumps(body).encode(), method="POST",
+                                 headers={"Authorization": f"Basic {secret('INWORLD_API_KEY')}", "Content-Type": "application/json"})
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                out = json.loads(r.read())
+            break
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 500, 502, 503) or attempt == 2:
+                raise RuntimeError(f"inworld: HTTP {e.code} {e.read()[:200]!r}") from None
+            import time; time.sleep(5 * (attempt + 1))
+    x, sr = sf.read(io.BytesIO(base64.b64decode(out["audioContent"])), dtype="float32")
+    x = x if x.ndim == 1 else x.mean(1)
+    if sr != SR:
+        from scipy.signal import resample_poly
+        x = resample_poly(x, SR, sr).astype(np.float32)
+    return x
+
+
+def engine_now():
+    """The configured voice engine; Inworld without its key falls back to Chatterbox so posting never stops."""
+    from .config import secret
+    e = CONFIG["voice"]["engine"]
+    return "chatterbox" if e == "inworld" and not secret("INWORLD_API_KEY") else e
+
+
 def speak(script, out_wav, engine="kokoro", voice="am_michael", speed=0.92, rate="-8%", pitch="-4Hz", kokoro_pitch=0.95, roles=None, mood="tense"):
     """Synthesizes a marked-up script. Returns {"seconds": float, "markers": {"scare1": t, ...}}.
-    engine "chatterbox" = expressive (emotion follows [calm]/[tense]/[scared]/[panic]/[whisper]), "kokoro" = flat but fast."""
+    engine "inworld" = Inworld TTS-2 (paid API, steered by mood), "chatterbox" = expressive (emotion follows [calm]/[tense]/[scared]/[panic]/[whisper]), "kokoro" = flat but fast."""
     parts = re.split(r"(\[pause\]|\[scare\])", script)
     out, markers, scares = [np.zeros(int(SR * 0.25), np.float32)], {}, 0
     t = lambda: sum(len(a) for a in out) / SR
@@ -151,7 +194,10 @@ def speak(script, out_wav, engine="kokoro", voice="am_michael", speed=0.92, rate
                         if not text:
                             continue
                         st = MOOD_STYLE[m_here]
-                        if engine == "chatterbox":
+                        if engine == "inworld":
+                            seg = _inworld_say(text, r["voice"] if r else voice, m_here, monster=bool(r and r.get("fx") == "monster"))
+                            seg = _pitch(seg, r.get("pitch", 1.0) if r else 1.0)
+                        elif engine == "chatterbox":
                             seg = _pitch(_cbx_say(text, r["voice"] if r else voice, m_here), r.get("pitch", 1.0) if r else 1.0)
                         elif r and engine == "kokoro":
                             seg = _pitch(_kokoro_say(text, r["voice"], r.get("speed", 0.92) * st["speed"]), r.get("pitch", 1.0))

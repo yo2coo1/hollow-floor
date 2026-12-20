@@ -33,9 +33,9 @@ def synth_lines(ep, work):
     for i, ln in enumerate(ep["lines"]):
         mood = f"[{ln['mood']}] " if ln.get("mood") else ""
         f = work / f"line{i:02d}.wav"
-        key = json.dumps([ln["who"], mood, ln["say"], roles[ln["who"]], v["engine"]])
+        key = json.dumps([ln["who"], mood, ln["say"], roles[ln["who"]], voice.engine_now()])
         if not (f.exists() and f.with_suffix(".key").exists() and f.with_suffix(".key").read_text(encoding="utf-8") == key):  # reuse a voiced line
-            voice.speak(f"{{{ln['who']}: {mood}{ln['say']}}}", f, engine=v["engine"], voice=v["voice_id"], roles=roles)
+            voice.speak(f"{{{ln['who']}: {mood}{ln['say']}}}", f, engine=voice.engine_now(), voice=v["voice_id"], roles=roles)
             f.with_suffix(".key").write_text(key, encoding="utf-8")
         raw, _ = sf.read(f, dtype="float32")
         x = voice._trim(raw)

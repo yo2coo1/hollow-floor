@@ -30,6 +30,30 @@ Part 2 starts where Part 1 ended (you by the way out, he holds them a few steps 
 """
 import random
 
+# What each place kind (render/pov/pov.js museum + places.js) shows, in plain words. ONLY these things exist there.
+PLACES = {
+    "museum": ("a long hall of wax figures on plinths behind ropes, both sides",
+               "a long abandoned WAX MUSEUM hall at night: life-size wax figures on plinths behind red velvet ropes on both sides, "
+               "a red carpet runner, tiled floor, green walls, old brass wall lamps, dust sheets, cobwebs, night windows, a dark far end",
+               "one of the wax figures come alive"),
+    "hospital": ("a long pale-green hospital ward corridor, gurneys and curtains along both walls",
+                 "a closed hospital ward corridor at night: pale green walls, a checked floor, empty gurneys with sheets and hanging "
+                 "curtains along both walls, long ceiling light panels, a dark doorway marked WARD C at the far end",
+                 "a tall grey night orderly who should not be there"),
+    "subway": ("a long empty underground platform: white tiled walls, a row of pillars, benches, a yellow edge line",
+               "an empty underground train platform after the last train: white tiled walls, a row of pillars, wooden benches, "
+               "faded route maps, a yellow edge line, ceiling lights, a black tunnel mouth marked PLATFORM 4 at the far end",
+               "the last conductor, a tall figure in a dark uniform"),
+    "motel": ("a narrow motel hallway: patterned carpet, numbered room doors on both sides, wall lamps",
+              "the upstairs hallway of an old roadside motel at night: a red patterned carpet, numbered room doors (20-40) on both "
+              "sides, brass wall lamps, a dark doorway at the far end",
+              "the night clerk, a tall figure in a faded bellhop jacket"),
+    "school": ("a school corridor at night: lockers and classroom doors on both sides",
+               "a high-school corridor at night: rows of red and blue lockers, numbered classroom doors, a checked floor, ceiling "
+               "light panels, a dark doorway marked GYM at the far end",
+               "the janitor, a tall figure in grey overalls"),
+}
+
 SECS = {"arrive": 1.3, "walk": 3.0, "stop": 0.8, "glance": 1.4, "sound": 2.6, "meet": 2.0, "clock": 0.0, "appear": 0.0,
         "flee": 4.5, "taken": 0.8, "look_hand": 1.4, "look_back": 1.6, "pause": 1.0,
         "resume": 1.0, "pull": 2.0, "turn": 0.7, "doors": 1.6, "caught": 1.2, "black": 1.5, "flicker": 1.6}
@@ -52,18 +76,19 @@ def sound_name(name):
 def screen(ep):
     """What the viewer sees before each spoken line, in plain words: for checking that every line fits the picture."""
     you, place = ep.get("you"), ep.get("place", {}).get("name", "the hall")
+    kind = ep.get("place", {}).get("kind", "museum")
     state = {"with": None, "held": None, "monster": "not seen yet", "moving": "standing", "dark": False, "facing": "down the hall",
-             "lamps": "a few old wall lamps glow dimly; one keeps buzzing and dipping"}
+             "lamps": "a few old lamps glow dimly; one keeps buzzing and dipping"}
     out = []
     for b in ep.get("beats", []):
         d = b.get("do")
         if d is None:
             with_ = f"{state['with']} is right in front of you" if state["with"] else "nobody is with you"
             held = f"; the monster is holding {state['held']} by the shoulder" if state["held"] else ""
-            pic = state["dark"] if state["dark"] else f"{place} (a hall of wax figures on plinths behind ropes, both sides): you are {state['moving']}, facing {state['facing']}; the lamps: {state['lamps']}; {with_}{held}; the monster: {state['monster']}"
+            pic = state["dark"] if state["dark"] else f"{place} ({PLACES.get(kind, PLACES['museum'])[0]}): you are {state['moving']}, facing {state['facing']}; the lamps: {state['lamps']}; {with_}{held}; the monster: {state['monster']}"
             out.append({"see": pic, "who": b.get("who"), "say": b.get("say", "")})
             if state["lamps"].startswith("flickering"):  # a flicker is over after the line that reacts to it
-                state["lamps"] = "a few old wall lamps glow dimly; one keeps buzzing and dipping"
+                state["lamps"] = "a few old lamps glow dimly; one keeps buzzing and dipping"
             state["lamps"] = state["lamps"].replace("; your flashlight just stuttered", "")
             continue
         if d in ("arrive", "walk"):
@@ -404,6 +429,7 @@ def stage(ep, timeline):
     pov["walk"], pov["look"] = cam.walk, sorted(cam.look, key=lambda k: k[0])
     far = min([v[1] for v in (s["at"] for s in pov["stage"].values())] + [w[2] for w in cam.walk])
     pov["setOpts"] = {"length": max(50, int(-far) + 6)}
+    pov["set"] = place.get("kind", "museum")
     pov["jolts"] = sorted(pov["jolts"])
     pov["lamps"] = sorted(pov["lamps"], key=lambda k: k[0])
     sound = {"beds": place.get("beds", ["bed_room"]), "surface": place.get("surface", "step_tile"), "step_gain": 0.3, "cues": cues}

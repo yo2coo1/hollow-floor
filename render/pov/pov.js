@@ -2,7 +2,7 @@
 // and its beam is a light attached to that hand, so nothing lights up by itself. Characters and shapes come from toon.js.
 // Spec (times in seconds; every key list is [[t, ...values]], smoothly eased between keys, held after the last):
 // {
-//   set: 'museum', setOpts: {},
+//   set: 'museum' | 'hospital' | 'subway' | 'motel' | 'school' (places.js), setOpts: {},
 //   walk:  [[t, x, z]],                 your position on the floor, straight lines between keys (eye height is fixed)
 //   look:  [[t, yawDeg, pitchDeg]],     where you look (yaw 0 = down the hall, -z); put keys ~0.5 s apart for a quick pan
 //   shake: [[t, 0..1]],                 extra handheld shake (running)
@@ -20,6 +20,7 @@
 // }
 import * as THREE from 'three';
 import { character, act, pose, mesh, mat, rbox, canvasTex, texPlane } from '/render/toon/toon.js';
+import { PLACES, MONSTER_LOOK } from '/render/pov/places.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
@@ -150,9 +151,9 @@ function person(look, { dress = false, scale = 1.36 } = {}) {
 }
 
 // the tall one: impossibly tall and thin, black suit, grey wax skin, a long melted smile
-function tallOne() {
-  const skin = '#b5ad9b';
-  const c = character({ top: '#121217', pants: '#121217', skin, hair: '#151518', hairStyle: 'short', eye: '#050505', shoes: '#0b0b0d' });
+function tallOne(look = MONSTER_LOOK.museum) {
+  const skin = look.skin;
+  const c = character({ top: look.top, pants: look.pants, skin, hair: '#151518', hairStyle: 'short', eye: '#050505', shoes: '#0b0b0d' });
   c.root.scale.set(1.05, 2.05, 1.05);   // ~2.6 m and thin
   c.headG.scale.set(1.0, 0.62, 1.0);    // undo most of the stretch on the head, keep it a little long
   // hollow black eyes with a pin-point of cold light in each (bloom makes them glow in the dark)
@@ -171,7 +172,7 @@ function tallOne() {
   c.mouthG.position.set(0, -0.07, 0.15);
   // a grey neck and a white collar, so the head sits on the body instead of floating over the dark suit
   const neck = mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.16, 16), skin, { outline: 0.003 }); neck.position.set(0, 0.06, 0); c.neck.add(neck);
-  const collar = mesh(new THREE.CylinderGeometry(0.085, 0.1, 0.04, 18), '#d9d4c8', { outline: 0.003 }); collar.position.set(0, -0.01, 0); c.neck.add(collar);
+  const collar = mesh(new THREE.CylinderGeometry(0.085, 0.1, 0.04, 18), look.collar, { outline: 0.003 }); collar.position.set(0, -0.01, 0); c.neck.add(collar);
   c.mouth.material = mat('#0a0405');
   return c;
 }
@@ -219,7 +220,7 @@ function arms(sleeve = '#2c3b66', skin = '#e9c19c') {
 // ---------------------------------------------------------------- build + per-frame update
 export function buildPov(spec, aspect) {
   const scene = new THREE.Scene();
-  const set = museum(spec.setOpts || {});
+  const set = (PLACES[spec.set] || museum)(spec.setOpts || {});
   scene.background = new THREE.Color(set.bg); scene.fog = new THREE.Fog(...set.fog); scene.add(set.group);
   // bright toy-diorama light: cool sky fill + warm bounce, a few warm sconce lights, the flashlight on top
   const amb = new THREE.HemisphereLight('#a9b6e0', '#6a4a36', spec.ambient ?? 0.9); scene.add(amb);
@@ -253,7 +254,7 @@ export function buildPov(spec, aspect) {
   // cast
   const C = {}, info = {};
   for (const [who, c] of Object.entries(spec.cast || {})) {
-    const ch = c.kind === 'monster' ? tallOne() : person(c.look || {}, { dress: c.dress, scale: c.scale ?? 1.36 });
+    const ch = c.kind === 'monster' ? tallOne(MONSTER_LOOK[spec.set] || MONSTER_LOOK.museum) : person(c.look || {}, { dress: c.dress, scale: c.scale ?? 1.36 });
     scene.add(ch.root); C[who] = ch;
     const st = (spec.stage || {})[who] || { at: [0, -5] };
     info[who] = { home: st.at, face: st.face, hide: st.hide, seed: Object.keys(C).length * 3 };

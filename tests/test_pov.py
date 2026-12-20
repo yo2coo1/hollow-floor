@@ -48,4 +48,14 @@ p2 = {"you": "me", "beats": [{"do": "resume", "who": "her", "by": "monster"}, S(
 pov, snd, ov = D.stage(p2, fake_timeline(D.lines(p2)))
 assert pov["grabs"][0].get("until"), "pulled free"
 assert any(f["type"] == "black" for f in pov["fx"])
+from hollowfloor import pov_writer as W
+from hollowfloor.config import CONFIG as _C
+assert set(_C["pov"]["places"]) <= set(D.PLACES), "every configured place is described to the writer"
+_rp = W.recent_places
+W.recent_places = lambda n=4: ["school", "museum", "motel", "subway", "hospital"][:n]
+assert W.next_place() == "hospital", "the place used longest ago comes next"
+W.recent_places = lambda n=4: ["museum"]
+assert W.next_place() != "museum", "never the same place twice running"
+W.recent_places = _rp
+assert "hospital ward" in D.screen({"you": "me", "place": {"kind": "hospital"}, "beats": [S("me", "Hello?")]})[0]["see"]
 print("pov self-check: OK")

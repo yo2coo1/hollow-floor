@@ -61,3 +61,4 @@ typing_extensions==4.16.0
 tzdata==2026.6
 uritemplate==4.2.0
 yarl==1.25.1
+anthropic==2.23.0

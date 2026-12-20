@@ -27,7 +27,10 @@ words_min = 185       # the voice speaks ~2.95 words/s including [pause]/[scare]
 words_max = 225
 
 [voice]
-engine = "chatterbox"   # owner 2026-11-15: expressive delivery that follows the story's mood tags (was "kokoro": flat, fast)
+engine = "inworld"   # owner 2026-12-20: Inworld TTS-2 voices (INWORLD_API_KEY); without the key it falls back to "chatterbox"
+inworld_model = "inworld-tts-2"
+# cast voice names (Kokoro ids the writer picks) -> Inworld voices; check them against the voice list
+inworld_voices = { am_liam = "Alex", af_bella = "Ashley", af_nicole = "Ashley", am_onyx = "Dennis" }
 voice_id = "am_liam"     # owner 2026-11-15: a young man, not the deep voice (Chatterbox copies this Kokoro voice)
 rate = "-8%"
 pitch = "-4Hz"
@@ -136,6 +139,8 @@ style = "Vertical 9:16 frame from a clean flat 2D vector cartoon horror short fo
 # First-person POV stories (render/pov, hollowfloor/pov_writer + pov_director). Owner approved the look 2026-12-15.
 [writer]
 format = "pov"   # "pov" = first-person 3D beat stories; anything else = the older writer
+provider = "claude"   # owner 2026-12-20: Claude Haiku 5.5 (ANTHROPIC_API_KEY); falls back to Gemini (LLM_API_KEY) while that key is missing
+claude_model = "claude-haiku-5-5"
 
 [pov]
-places = ["museum"]   # place kinds render/pov can build
+places = ["museum", "hospital", "subway", "motel", "school"]   # place kinds render/pov can build; each new story takes the one used longest ago
