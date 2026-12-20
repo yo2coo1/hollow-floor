@@ -17,7 +17,6 @@ import { drawToonOverlay } from '/render/toon/overlay.js';
 const Lens = { uniforms: { tDiffuse: { value: null }, k: { value: 0.22 }, aspect: { value: 9 / 16 }, t: { value: 0 }, flash: { value: 0 }, red: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float k, aspect, t, flash, red; varying vec2 vUv;
-    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main(){
       vec2 d = vUv - 0.5; d.x *= aspect; float r2 = dot(d, d);
       vec2 s = d * (1.0 + k * r2) / (1.0 + k * (0.25 * aspect * aspect + 0.25)); s.x /= aspect;
@@ -25,7 +24,6 @@ const Lens = { uniforms: { tDiffuse: { value: null }, k: { value: 0.22 }, aspect
       c *= 1.0 - 0.32 * smoothstep(0.15, 0.75, r2 * 2.2);
       c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(1.4, 0.35, 0.3), red);   // scare: red wash
       c += flash;                                                                     // scare: white flash
-      c += (h(vUv * 900.0 + fract(t * 7.13)) - 0.5) * 0.025;
       gl_FragColor = vec4(c, 1.0); }` };
 
 let R, out, ctx, scenes, spec;
@@ -49,18 +47,22 @@ window.HF = {
       if (q.bloom) composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.35, 0.6, 0.82));
       const lens = new ShaderPass(Lens); lens.uniforms.aspect.value = w / h; composer.addPass(lens);
       composer.addPass(new OutputPass());
-      return { t0: sc.t0 ?? 0, st, composer, lens, exposure: sc.exposure ?? spec.exposure ?? 1.35 };
+      return { t0: sc.t0 ?? 0, blackCut: sc.blackCut, st, composer, lens, exposure: sc.exposure ?? spec.exposure ?? 1.35 };
     });
     return true;
   },
   setThumb(th) { spec.thumb = th; },
   frame(t, mode) {
     const sc = scenes.filter(s => s.t0 <= t).pop() || scenes[0];
-    const fx = sc.st.update(t);
+    const ch = spec.overlay?.choice, held = !!ch && t >= ch.t0;   // the end card sits on a frozen, blurred last frame
+    // a location change is the one hard cut, and it goes through ~4 frames of black (reference reel); scene.blackCut: false opts out
+    if (sc !== scenes[0] && sc.blackCut !== false && t < sc.t0 + 4 / (spec.fps || 24) - 1e-6) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, out.width, out.height); return out.toDataURL('image/jpeg', 0.92).slice(23); }
+    const fx = sc.st.update(held ? ch.t0 : t);
     R.toneMappingExposure = sc.exposure;
     sc.lens.uniforms.t.value = t; sc.lens.uniforms.flash.value = fx.flash || 0; sc.lens.uniforms.red.value = fx.red || 0;
     sc.composer.render();
-    ctx.drawImage(R.domElement, 0, 0, out.width, out.height);
+    if (held) ctx.filter = `blur(${Math.round(out.width * 0.012)}px)`;
+    ctx.drawImage(R.domElement, 0, 0, out.width, out.height); ctx.filter = 'none';
     if (mode !== 'clean') drawToonOverlay(ctx, { ...(spec.overlay || {}), lines: spec.lines || [] }, t, out.width, out.height);
     return out.toDataURL('image/jpeg', 0.92).slice(23);
   },
