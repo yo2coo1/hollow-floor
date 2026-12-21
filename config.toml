@@ -23,7 +23,7 @@ height = 1920
 fps = 30
 min_seconds = 45      # owner 2026-12-20: every part 60 s or LESS (over 60 s YouTube posts it as a video, not a Short)
 max_seconds = 60      # hard cap: qc and the technical check fail any render over this, so it can never post
-pov_seconds = [50, 57]   # the POV writer/gate aims each part's ESTIMATED length here (real renders run a little longer)
+pov_seconds = [48, 58]   # the POV writer/gate aims each part's ESTIMATED length here (real renders run a little longer)
 words_min = 185       # the voice speaks ~2.95 words/s including [pause]/[scare] beats
 words_max = 225
 

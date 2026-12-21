@@ -97,6 +97,13 @@ def recent_sets(n=3):
     return out
 
 
+def _shape(last):
+    """The monster's face and build, chosen here like the place (owner: a new monster every set), never the last set's."""
+    mon = next((c for c in (last or {}).get("cast", {}).values() if isinstance(c, dict) and (c.get("kind") == "monster" or "form" in c)), {})
+    old = (mon.get("form", "grin"), mon.get("body", "tall")) if mon else None
+    return random.choice([(f, b) for f in sorted(pov_director.MONSTER_FORMS) for b in sorted(pov_director.MONSTER_BODIES) if (f, b) != old])
+
+
 def repeat_problems(s, last):
     """What the new story copies from the last set (place, monster face or build, a person's voice or clothes)."""
     if not last:
@@ -127,7 +134,7 @@ def next_place():
     return random.choice(fresh) if fresh else max(places, key=recent.index)
 
 
-def _prompt(idea, recent, problems=None, kind="museum"):
+def _prompt(idea, recent, problems=None, kind="museum", shape=("grin", "tall")):
     fix = "\n\nYour previous attempt had these problems; fix every one:\n- " + "\n- ".join(problems) if problems else ""
     v = CONFIG["video"]
     return f"""{RULES}
@@ -136,10 +143,11 @@ THE PLACE (place.kind = "{kind}"): {pov_director.PLACES[kind][1]}. The monster h
 Write the full story for this idea as ONE JSON object with the same keys and structure as the example (slug, story_type,
 premise, idea, outline, you, place, cast, parts with beats, choices, titles, thumbs, thumbnail_text, caption, hashtags).
 Idea: {json.dumps(idea)}
-Cast: "you" is always voice "am_liam" with sub "#ffffff" and NO look (you have no body on screen). One or two other people:
+Cast: "you" is always voice "am_liam" with sub "#ffffff" and NO look (you have no body on screen). If anyone says your
+name, it is ONE first name, the same in every part (never a surname in one part and another name elsewhere). One or two other people:
 voice from {sorted(CONFIG["voice"].get("inworld_people", {})) or VOICES} (fit the voice to who they are), a caption colour "sub" (not white or red), a "look" {{top, pants, hair, hairStyle one of {HAIR}, skin}}
-in hex colours and optional "dress": true. The monster: {{"voice": one of {sorted(CONFIG["voice"].get("inworld_monsters", {})) or ["am_onyx"]}, "pitch": 0.8, "fx": "monster", "sub": "#ff4a4a", "kind": "monster", "form": one of
-{json.dumps(pov_director.MONSTER_FORMS)}, "body": one of {json.dumps(pov_director.MONSTER_BODIES)}, "look": {{"top", "pants", "skin"}} hex colours that fit
+in hex colours and optional "dress": true. The monster: {{"voice": one of {sorted(CONFIG["voice"].get("inworld_monsters", {})) or ["am_onyx"]}, "pitch": 0.8, "fx": "monster", "sub": "#ff4a4a", "kind": "monster", "form": "{shape[0]}"
+({pov_director.MONSTER_FORMS[shape[0]]}), "body": "{shape[1]}" ({pov_director.MONSTER_BODIES[shape[1]]}) (this set's monster: use exactly this form and body), "look": {{"top", "pants", "skin"}} hex colours that fit
 who it is here}}. Lines may describe its face and build, never anything else about it.
 EVERY STORY SET IS NEW: new people (role, clothes, hair, voice) and a new monster (form/body/colours) unlike these recent sets:
 {json.dumps(recent_sets())}
@@ -236,6 +244,33 @@ def _pad(s):
             if short <= 0:
                 break
             add = min(1.5, short); beats.insert(i, {"do": "pause", "secs": round(add, 2)}); short -= add
+
+def _trim(s):
+    """A part up to 10 s over the window loses silence first (walks, pauses, glances down to half), then the longest line
+    of whoever still has the most (never the monster's, and every speaker keeps two). An auto-fix like _pad, so a story a few seconds long is not thrown away (boss chat 2026-12-21);
+    the continuity editor still reads the result, and the real render still fails anything over 60 s."""
+    for key in story.POV_PARTS:
+        if key not in (s.get("parts") or {}):
+            continue
+        over = lambda: story.pov_seconds(story.episode_for(s, key)) - (HI - 0.5)
+        if not 0 < over() <= 10:
+            continue
+        beats = s["parts"][key]["beats"]
+        for b in beats:
+            if b.get("do") in ("walk", "pause", "glance") and (o := over()) > 0:
+                cur = float(b.get("secs", pov_director.SECS[b["do"]]))
+                b["secs"] = round(cur - min(cur / 2, o), 2)
+        monsters = {w for w, c in s.get("cast", {}).items() if isinstance(c, dict) and c.get("kind") == "monster"}
+        while over() > 0:
+            said = {}
+            for b in beats:
+                if "do" not in b and b.get("who") not in monsters:
+                    said.setdefault(b.get("who"), []).append(b)
+            spare = [b for ls in said.values() if len(ls) > 2 for b in ls]
+            if not spare:
+                break
+            beats.remove(max(spare, key=lambda b: (len(said[b.get("who")]), len(str(b.get("say", "")).split()))))
+
 
 def _fit(s, problems, llm):
     """Models write Part 2s far too short and shrink whatever they rewrite, so ask only for NEW beats to insert into
@@ -336,20 +371,24 @@ def write_one(con, llm=_llm, min_score=7):
     recent = [{"premise": r[0], "title": r[1]} for r in con.execute("SELECT premise, title FROM stories ORDER BY id DESC LIMIT 5")]
     kind = next_place()
     last = (recent_sets(1) or [None])[0]
+    shape = _shape(last)
     check = lambda s: story.all_problems(s, con) + repeat_problems(s, last)
     for idea in ideas(con, llm, kind=kind)[:4]:
         problems = None
         for attempt in range(3):
             try:
-                s = llm(_prompt(idea, recent, problems, kind), temperature=0.8)
+                s = llm(_prompt(idea, recent, problems, kind, shape), temperature=0.8)
                 s["engine"] = "pov"; s.setdefault("place", {})["kind"] = kind
-                _tidy(s); _pad(s)
+                for c in s.get("cast", {}).values():  # the chosen shape, whatever the answer says
+                    if isinstance(c, dict) and c.get("kind") == "monster":
+                        c["form"], c["body"] = shape
+                _tidy(s); _pad(s); _trim(s); _tidy(s)
                 problems = check(s)
                 for _ in range(3):  # parts the wrong length get narrow repair passes first
                     if not any(LONG.search(x) for x in problems):
                         break
                     s = _fit(s, problems, llm)
-                    _tidy(s); _pad(s)
+                    _tidy(s); _pad(s); _trim(s); _tidy(s)
                     problems = check(s)
             except Exception as e:  # a malformed answer is a failed attempt, not a failed run
                 problems = [f"the JSON did not match the example's structure ({type(e).__name__}: {e}); copy its structure exactly"]
