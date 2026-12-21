@@ -82,7 +82,9 @@ CRAFT = f"""Craft (this channel is built for a community that finds the stories 
 
 
 def _json(text):
-    return json.loads(re.sub(r"^```(?:json)?|```$", "", text.strip()))
+    """The first JSON object in the answer: fences, stray words or a second object after it ("Extra data") are ignored."""
+    text = re.sub(r"^```(?:json)?|```$", "", text.strip())
+    return json.JSONDecoder().raw_decode(text[text.index("{"):])[0]
 
 
 def _claude(prompt):
@@ -99,10 +101,7 @@ def _claude(prompt):
     if msg.stop_reason == "max_tokens":
         raise RuntimeError("Claude ran out of room writing the story; the next run tries again")
     text = "".join(b.text for b in msg.content if b.type == "text")
-    try:
-        return _json(text)
-    except json.JSONDecodeError:  # stray words around the object
-        return _json(text[text.index("{"):text.rindex("}") + 1])
+    return _json(text)
 
 
 def _llm(prompt, temperature=0.9):

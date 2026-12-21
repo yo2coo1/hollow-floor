@@ -68,4 +68,21 @@ assert _C["video"]["max_seconds"] <= 60 and _C["video"]["pov_seconds"][1] < 60
 _s = {"you": "me", "parts": {"part1": {"beats": [{"do": "appear", "who": "monster", "on": "word"}, {"who": "me", "say": "Run now"}]}}}
 _s["parts"]["part1"]["beats"].reverse(); W._tidy(_s)
 assert _s["parts"]["part1"]["beats"][1]["on"] == "now", "a demo 'word' becomes the last spoken word before it"
+# auto-trim: a part a few seconds over the window comes back inside it (silence first, then your longest lines), no LLM call
+import copy
+from hollowfloor import pov_writer as _pw
+from hollowfloor.writer import _json
+_s = copy.deepcopy(_pw.EXAMPLE)
+_b = _s["parts"]["part1"]["beats"]
+_len = lambda: story.pov_seconds(story.episode_for(_s, "part1"))
+_b.insert(1, {"do": "walk", "secs": 3.0})
+while _len() < _pw.HI + 3:  # 3-5 s over: inside what the auto-trim takes on
+    _b.insert(2, {"who": _s["you"], "mood": "tense", "say": "Keep going."})
+_pw._trim(_s)
+assert _pw.LO <= _len() <= _pw.HI - 0.4, _len()
+assert _b[1]["secs"] < 3.0, "silence is trimmed first"
+assert _json('{"a": 1}\n{"b": 2}') == {"a": 1} and _json('Sure:\n```json\n{"a": {"b": 2}}\n```') == {"a": {"b": 2}}  # "Extra data"
+_old = {"cast": {"m": {"kind": "monster", "form": "blank", "body": "tall"}}}
+assert all(_pw._shape(_old) != ("blank", "tall") for _ in range(40)), "the code picks a monster shape unlike the last set's"
+assert "use exactly this form and body" in _pw._prompt({"premise": "x"}, [], kind="museum", shape=("eyes", "hunched"))
 print("pov self-check: OK")
