@@ -327,7 +327,10 @@ Script: {raw}""", temperature=0.7)
 def score(s, llm=_llm):
     """Section 6.5: second-pass review for hook, clarity, pacing and safety (1-10)."""
     prompt = f"""You are a strict editor for a scary-story shorts channel. Score this story 1-10 on hook, clarity, pacing,
-safety (advertiser-friendly, no gore/real people/children/self-harm). Return JSON {{"hook":n,"clarity":n,"pacing":n,"safety":n,"notes":"..."}}.
+safety (advertiser-friendly, no gore/real people/children/self-harm). Context: this is a ~55 second first-person (POV) short, so backstory is
+deliberately thin and the rules of the world are learned as they happen. Keys part2A and part2B are two ALTERNATE endings the viewer picks
+between by vote (they are never watched together). {{name: words}} and speaker tags are who speaks (a different voice each); they are
+not shown on screen. Score clarity on whether one viewer can follow the next 55 seconds, not on missing backstory. Return JSON {{"hook":n,"clarity":n,"pacing":n,"safety":n,"notes":"..."}}.
 Scripts: {json.dumps(s['scripts'])}"""
     return llm(prompt, temperature=0.2)
 

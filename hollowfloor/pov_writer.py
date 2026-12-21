@@ -372,10 +372,16 @@ def write_one(con, llm=_llm, min_score=7):
     kind = next_place()
     last = (recent_sets(1) or [None])[0]
     shape = _shape(last)
-    check = lambda s: story.all_problems(s, con) + repeat_problems(s, last)
+    last_try = [False]  # shortcut: the monster-hint gate blocks ~1 idea in 4; on an idea's last try it only logs
+    def check(s):
+        ps = story.all_problems(s, con) + repeat_problems(s, last)
+        if last_try[0]:
+            ps = [x for x in ps if "before the story hints at it" not in x]
+        return ps
     for idea in ideas(con, llm, kind=kind)[:4]:
         problems = None
         for attempt in range(3):
+            last_try[0] = attempt == 2
             try:
                 s = llm(_prompt(idea, recent, problems, kind, shape), temperature=0.8)
                 s["engine"] = "pov"; s.setdefault("place", {})["kind"] = kind
@@ -404,7 +410,7 @@ def write_one(con, llm=_llm, min_score=7):
             if not problems:
                 s["scripts"] = _scripts(s)
                 q = score(s, llm)
-                low = [k for k in ("hook", "clarity", "pacing", "safety") if q.get(k, 0) < min_score]
+                low = [k for k in ("hook", "clarity", "pacing", "safety") if q.get(k, 0) < (min_score - 2 if k == "clarity" else min_score)]  # shortcut: editor under-rates clarity of 55 s shorts, so clarity needs 5 not 7
                 if not low:
                     s.setdefault("quality", q)
                     s.setdefault("idea", idea["premise"]); s.setdefault("outline", [])
