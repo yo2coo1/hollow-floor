@@ -67,6 +67,8 @@ def creator_info(token=None):
 
 def upload(path, caption, cover_ms=1000, private=True, privacy=None, comments=True, duet=True, stitch=True):
     """Direct Post with the AI-generated content label. Returns the publish id. privacy=None picks from `private`."""
+    from .qc import assert_short
+    assert_short(path)  # never over 60 s (owner 2026-12-20)
     token = access_token()
     info = creator_info(token)
     if privacy is None:

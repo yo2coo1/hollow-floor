@@ -87,13 +87,20 @@ def screen(ep):
     state = {"with": None, "held": None, "monster": "not seen yet", "moving": "standing", "dark": False, "facing": "down the hall",
              "lamps": "a few old lamps glow dimly; one keeps buzzing and dipping"}
     out = []
+    did = []  # silent beats since the last line, so the editor sees the action between two lines
+    NAMES = {"flee": "you ran", "taken": "the monster grabbed {who} and every lamp died", "appear": "the monster appeared", "meet": "you met {who}",
+             "pull": "you pulled them free", "turn": "you turned to run", "look_back": "you stopped and looked back",
+             "resume": "Part 2 picks up the moment Part 1 ended", "walk": "you walked", "flicker": "the lights flickered", "doors": "you reached the exit doors", "caught": "the monster caught you"}
     for b in ep.get("beats", []):
         d = b.get("do")
+        if d in NAMES:
+            did.append(NAMES[d].format(who=b.get("who", "them")))
         if d is None:
             with_ = f"{state['with']} is right in front of you" if state["with"] else "nobody is with you"
             held = f"; the monster is holding {state['held']} by the shoulder" if state["held"] else ""
             pic = state["dark"] if state["dark"] else f"{place} ({PLACES.get(kind, PLACES['museum'])[0]}): you are {state['moving']}, facing {state['facing']}; the lamps: {state['lamps']}; {with_}{held}; the monster: {state['monster']}"
-            out.append({"see": pic, "who": b.get("who"), "say": b.get("say", "")})
+            out.append({"see": pic, "who": b.get("who"), "say": b.get("say", ""), **({"just_happened": ", ".join(did)} if did else {})})
+            did = []
             if state["lamps"].startswith("flickering"):  # a flicker is over after the line that reacts to it
                 state["lamps"] = "a few old lamps glow dimly; one keeps buzzing and dipping"
             state["lamps"] = state["lamps"].replace("; your flashlight just stuttered", "")

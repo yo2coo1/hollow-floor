@@ -112,6 +112,8 @@ def video_body(title, description, tags, privacy="private", publish_at=None):
 
 def upload(path, title, description, tags, privacy="private", publish_at=None, thumbnail=None):
     """Resumable upload. Returns the video id. Raises on failure (the poster retries and logs)."""
+    from .qc import assert_short
+    assert_short(path)  # never over 60 s (owner 2026-12-20)
     token = access_token()
     size = Path(path).stat().st_size
     # resumable session on the upload host: metadata first, then the bytes

@@ -61,6 +61,7 @@ Rules:
   stutter. The exit doors are behind you. Give the place a story name for the clock (e.g. "ST. ANNE'S WARD C").
 """
 
+LO, HI = CONFIG["video"].get("pov_seconds", [50, 57])  # estimated seconds per part (owner 2026-12-20: never over 60 s real)
 BEATS = pov_director.__doc__  # the beat list, as the director documents it
 
 
@@ -142,9 +143,9 @@ in hex colours and optional "dress": true. The monster: {{"voice": one of {sorte
 who it is here}}. Lines may describe its face and build, never anything else about it.
 EVERY STORY SET IS NEW: new people (role, clothes, hair, voice) and a new monster (form/body/colours) unlike these recent sets:
 {json.dumps(recent_sets())}
-Length: every part must last {62}-{75} seconds. Each spoken word is about
-{CONFIG["voice"].get("secs_per_word", 0.31)} s; silent beats (walk, sound, meet, flee...) take their seconds. Part 1 is about 75-95 spoken words plus ~30 s of
-silent beats; a Part 2 needs MORE: about 14-18 lines (130-160 words) plus 15-25 s of silent beats (pause, glance, sound, walk,
+Length: every part must last {LO}-{HI} seconds (never over 60: a longer video is not a Short). Each spoken word is about
+{CONFIG["voice"].get("secs_per_word", 0.31)} s; silent beats (walk, sound, meet, flee...) take their seconds. Part 1 is about 40-55 spoken words plus ~22-28 s of
+silent beats; a Part 2 needs MORE words: about 8-11 lines (60-75 words) plus 12-18 s of silent beats (pause, glance, sound, walk,
 turn, flee, doors), because nobody walks the hall in it. Count before you answer.
 Part 1: starts with "arrive", builds dread with walking, noises and glances BEFORE anyone appears, someone you meet
 explains the danger, the monster "appear"s, and it ends on a hard choice in "question" (one line, the two options).
@@ -184,6 +185,12 @@ LONG = re.compile(r"^(part1|part2A|part2B): about (\d+) s \(need")
 def _tidy(s):
     """Common model slips, fixed in place: a line written as {"do": "<speaker>", "say": ...}, or "line"/"text" for "say"."""
     cast = set(s.get("cast", {}))
+    for c in s.get("cast", {}).values():  # an invented monster form/body becomes a real one (the gate only knows these)
+        if isinstance(c, dict) and c.get("kind") == "monster":
+            if c.get("form", "grin") not in pov_director.MONSTER_FORMS:
+                c["form"] = random.choice(sorted(pov_director.MONSTER_FORMS))
+            if c.get("body", "tall") not in pov_director.MONSTER_BODIES:
+                c["body"] = random.choice(sorted(pov_director.MONSTER_BODIES))
     for part in (s.get("parts") or {}).values():
         part["beats"] = [b for b in part.get("beats", []) if isinstance(b, dict) and
                          ("do" in b or str(b.get("say") or b.get("line") or b.get("text") or "").strip())]  # empty lines go
@@ -205,6 +212,12 @@ def _tidy(s):
                 b["name"] = pov_director.sound_name(b.get("name") or b.get("sound") or b.get("type") or "floor_creak")
             if b.get("do") == "appear" and b.get("on"):
                 b["on"] = re.sub(r"[^\w']", "", b["on"])
+        words = set(re.findall(r"[\w']+", " ".join(str(x.get("say", "")) for x in part["beats"]).lower()))
+        for i, b in enumerate(part["beats"]):
+            if b.get("do") == "appear" and b.get("on", "").lower() not in words:  # models copy the demo's literal "word"
+                prev = next((re.findall(r"[\w']+", x["say"]) for x in reversed(part["beats"][:i]) if x.get("say")), [])
+                if prev:
+                    b["on"] = prev[-1]
 
 
 def _pad(s):
@@ -212,7 +225,7 @@ def _pad(s):
     pauses, and a held breath before the most frightened lines. Longer gaps still go back to the model."""
     for key in story.POV_PARTS:
         ep = story.episode_for(s, key)
-        short = 62.5 - story.pov_seconds(ep)
+        short = LO + 0.5 - story.pov_seconds(ep)
         if not 0 < short <= 10:
             continue
         beats = s["parts"][key]["beats"]
@@ -226,10 +239,10 @@ def _pad(s):
 
 def _fit(s, problems, llm):
     """Models write Part 2s far too short and shrink whatever they rewrite, so ask only for NEW beats to insert into
-    the parts outside 62-75 s; every existing beat stays as it was. A help, never a new way to fail."""
+    the parts outside the length window; every existing beat stays as it was. A help, never a new way to fail."""
     bad = {m.group(1): int(m.group(2)) for p in problems if (m := LONG.search(p))}
-    want = {k: round((68 - v) / CONFIG["voice"].get("secs_per_word", 0.31) * 0.8) for k, v in bad.items() if v < 62}  # ~80% as words, the rest as silent beats
-    long_ = [k for k, v in bad.items() if v > 75]
+    want = {k: round(((LO + HI) / 2 - v) / CONFIG["voice"].get("secs_per_word", 0.31) * 0.8) for k, v in bad.items() if v <= LO}  # ~80% as words, the rest as silent beats
+    long_ = [k for k, v in bad.items() if v >= HI]  # "about HI s" in a failing gate means HI.x
     try:
         if want:
             numbered = {k: [f"{i}: " + (f"[{b['do']}]" if "do" in b else f"{b.get('who')}: {b.get('say')}")
@@ -256,7 +269,7 @@ Return JSON {{"inserts": {{part: [{{"after": <beat number>, "beats": [{{"who": .
                     beats[at:at] = new
         for k in long_:  # too long is rare: drop the longest of your own lines until it fits (shortcut: crude, upgrade if it shows up)
             beats = s["parts"][k]["beats"]
-            while story.pov_seconds(story.episode_for(s, k)) > 74:
+            while story.pov_seconds(story.episode_for(s, k)) > HI - 1:
                 mine = [b for b in beats if "do" not in b and b.get("who") == s.get("you")]
                 if len(mine) < 3:
                     break
@@ -275,8 +288,9 @@ def screen_problems(s, llm):
 when each line is spoken, who speaks ("{s.get('you')}" is the viewer), and the line. A line fails if it describes or
 needs something that is not on screen (an object, a place, an action, a person who isn't there), contradicts what is
 seen (says they're running when standing, talks to someone who isn't there, says "we" when you're alone), or makes no
-sense in the story so far. Also fail the part if the story doesn't make sense as a whole. Be strict but fair: feelings,
-memories and warnings are fine. Return JSON {{"problems": ["part2A line 3 'Check under the shelf': no shelf, she is held by the monster", ...]}}
+sense in the story so far. "just_happened" lists the silent action between the last line and this one (running, a grab):
+changes it explains are not mistakes. Also fail the part if the story doesn't make sense as a whole. Be strict but fair: feelings,
+memories, warnings, small things people carry (a badge, a phone, a note) and things just out of the light are fine. Return JSON {{"problems": ["part2A line 3 'Check under the shelf': no shelf, she is held by the monster", ...]}}
 (an empty list if everything fits).
 Who is who: {json.dumps({w: ("the viewer (you)" if w == s.get("you") else "the monster" if c.get("kind") == "monster" else
                               ("a woman" if str(c.get("voice", "")).startswith(("af", "bf")) else "a man")) for w, c in s.get("cast", {}).items()})}

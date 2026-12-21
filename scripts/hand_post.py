@@ -81,6 +81,8 @@ def due(data):
             if want and abs(got - want) > 1.0:
                 dst.unlink()
                 raise RuntimeError(f"posting copy is {got:.1f}s but the approved render is {want:.1f}s: refused")
+            if got > CONFIG["video"]["max_seconds"]:  # owner 2026-12-20: never post anything over 60 s
+                raise RuntimeError(f"posting copy is {got:.1f}s, over the {CONFIG['video']['max_seconds']}s limit: refused")
             item["file"] = str(dst)
         except Exception as e:
             item["error"] = f"{type(e).__name__}: {e}"[:300]
@@ -163,7 +165,7 @@ def tiktok_due(data):
     """YouTube is posted by the cloud: list videos live on YouTube but not yet on TikTok, oldest first, with a posting copy."""
     con = sqlite3.connect(Path(data) / "data" / "hollowfloor.db"); con.row_factory = sqlite3.Row
     rows = con.execute("""SELECT t.id, t.caption, v.story_id, v.part, v.file_path, v.artifact, v.seconds FROM posts y JOIN posts t ON t.video_id=y.video_id
-                          JOIN videos v ON v.id=y.video_id WHERE y.platform='youtube' AND y.status='posted' AND t.platform='tiktok'
+                          JOIN videos v ON v.id=y.video_id JOIN stories s ON s.id=v.story_id WHERE s.status != 'retired' AND y.platform='youtube' AND y.status='posted' AND t.platform='tiktok'
                           AND t.status NOT IN ('posted','skipped') AND y.posted_at >= '2026-11-30' ORDER BY y.posted_at""").fetchall()
     marked = {f.stem for f in (Path(data) / "data" / "hand_posted").glob("*.json")}
     out = []
@@ -182,6 +184,8 @@ def tiktok_due(data):
             if r["seconds"] and abs(got - r["seconds"]) > 1.0:
                 dst.unlink()
                 raise RuntimeError(f"posting copy is {got:.1f}s but the approved render is {r['seconds']:.1f}s: refused")
+            if got > CONFIG["video"]["max_seconds"]:  # owner 2026-12-20: never post anything over 60 s
+                raise RuntimeError(f"posting copy is {got:.1f}s, over the {CONFIG['video']['max_seconds']}s limit: refused")
             item["file"] = str(dst)
         except Exception as e:
             item["error"] = f"{type(e).__name__}: {e}"[:300]

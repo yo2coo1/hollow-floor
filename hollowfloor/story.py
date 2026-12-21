@@ -447,8 +447,9 @@ def pov_story_problems(story, con=None):
         ep["lines"] = pov_director.lines(ep)
         p += [f"{key}: {x}" for x in pov_problems(ep, beats=True)]
         secs = pov_seconds(ep)
-        if not 62 <= secs <= 75:
-            p.append(f"{key}: about {secs:.0f} s (need {62}-{75}); add or cut lines and silent beats")
+        lo, hi = CONFIG["video"].get("pov_seconds", [50, 57])
+        if not lo <= secs <= hi:
+            p.append(f"{key}: about {secs:.0f} s (need {lo}-{hi}); add or cut lines and silent beats")
         dos = [b.get("do") for b in beats]
         if key == "part1":
             if dos[:1] != ["arrive"]:

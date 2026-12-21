@@ -166,7 +166,7 @@ def technical_check(path, min_len=20):
     if not any(s["codec_type"] == "audio" for s in info["streams"]):
         probs.append("no audio")
     dur = float(info["format"]["duration"])
-    if not min_len <= dur <= CONFIG["video"]["max_seconds"] + 15:
+    if not min_len <= dur <= CONFIG["video"]["max_seconds"]:  # owner 2026-12-20: never over 60 s
         probs.append(f"length {dur:.0f}s out of range")
     ff = os.environ.get("FFMPEG_PATH", "ffmpeg")
     vol = subprocess.run([ff, "-hide_banner", "-i", str(path), "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True).stderr

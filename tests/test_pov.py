@@ -63,4 +63,9 @@ _new = {"you": "me", "place": {"kind": "museum"}, "cast": {"me": {}, "her": {"vo
 assert len(W.repeat_problems(_new, _old)) == 3, "same place, same monster, same person are all flagged"
 _new = {"you": "me", "place": {"kind": "subway"}, "cast": {"me": {}, "him": {"voice": "am_adam", "look": {"top": "#aa7733", "hair": "#ddd"}}, "monster": {"kind": "monster", "form": "eyes", "body": "hunched"}}}
 assert W.repeat_problems(_new, _old) == [] and W.repeat_problems(_new, None) == []
+# owner 2026-12-20: never over 60 s (a longer upload is a normal YouTube video, not a Short)
+assert _C["video"]["max_seconds"] <= 60 and _C["video"]["pov_seconds"][1] < 60
+_s = {"you": "me", "parts": {"part1": {"beats": [{"do": "appear", "who": "monster", "on": "word"}, {"who": "me", "say": "Run now"}]}}}
+_s["parts"]["part1"]["beats"].reverse(); W._tidy(_s)
+assert _s["parts"]["part1"]["beats"][1]["on"] == "now", "a demo 'word' becomes the last spoken word before it"
 print("pov self-check: OK")

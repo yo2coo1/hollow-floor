@@ -9,13 +9,25 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from .config import CONFIG
+from .config import CONFIG, ROOT
 
 FF = os.environ.get("FFMPEG_PATH", "ffmpeg")
 
 
 def _ff(args):
     return subprocess.run([FF, "-hide_banner", "-nostats", *args], capture_output=True, text=True).stderr
+
+
+def assert_short(mp4):
+    """Owner 2026-12-20: nothing over [video] max_seconds (60 s) is ever posted; a longer YouTube upload is not a Short.
+    Every upload path calls this right before sending the file."""
+    ff = os.environ.get("FFMPEG_PATH", FF)
+    probe = str(Path(ff).with_name("ffprobe" + (".exe" if os.name == "nt" else ""))) if Path(ff).is_absolute() else "ffprobe"
+    out = subprocess.run([probe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(mp4)], capture_output=True, text=True)
+    secs = float(out.stdout.strip() or "nan")
+    if not secs <= CONFIG["video"]["max_seconds"]:  # nan (unreadable) fails too
+        raise RuntimeError(f"{Path(mp4).name} is {secs:.1f}s, over the {CONFIG['video']['max_seconds']}s limit: not posted")
+    return secs
 
 
 def _spans(log, start, end):
@@ -51,9 +63,13 @@ def audio_checks(mp4, work, plan, m, probs):
         d = np.abs(np.diff(x)); w = int(0.05 * sr)
         local = np.convolve(d, np.ones(w) / w, mode="same") + 1e-4
         return x, sr, np.where((d > 0.08) & (d > 25 * local))[0]
-    cues = [c["t"] for c in plan.get("cues", [])]
+    try:  # a planned sound's own crackle (lamp_hum, zaps) is not a pop: excuse spikes for the sample's whole length
+        lens = {n: max(x.get("seconds", 0.25) for x in v.get("takes", [{}])) for n, v in json.loads((ROOT / "sfx" / "manifest.json").read_text()).items()}
+    except (OSError, ValueError):
+        lens = {}
+    cues = [(c["t"], max(0.25, lens.get(c.get("name"), 0.25) - 0.02)) for c in plan.get("cues", [])]
     _, sr, i = spikes("stem_fx.wav")
-    pops = [k / sr for k in i if not any(abs(k / sr - c) < 0.25 for c in cues)]
+    pops = [k / sr for k in i if not any(c - 0.25 < k / sr < c + n for c, n in cues)]
     xv, sr, i = spikes("stem_voice.wav")
     pops += [k / sr for k in i if np.sqrt(np.mean(xv[max(0, k - int(0.008 * sr)):k] ** 2)) < 0.003]
     pops.sort()

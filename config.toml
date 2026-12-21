@@ -21,8 +21,9 @@ fyi_until = ""                 # owner brief 2026-12-07: each new video is also 
 width = 1080
 height = 1920
 fps = 30
-min_seconds = 62      # owner 2026-11-16: every part over 1 minute (TikTok pays only for 60 s+), aiming for 62-75 s
-max_seconds = 80
+min_seconds = 45      # owner 2026-12-20: every part 60 s or LESS (over 60 s YouTube posts it as a video, not a Short)
+max_seconds = 60      # hard cap: qc and the technical check fail any render over this, so it can never post
+pov_seconds = [50, 57]   # the POV writer/gate aims each part's ESTIMATED length here (real renders run a little longer)
 words_min = 185       # the voice speaks ~2.95 words/s including [pause]/[scare] beats
 words_max = 225
 
@@ -30,7 +31,7 @@ words_max = 225
 engine = "inworld"   # owner 2026-12-20: Inworld TTS-2 voices (INWORLD_API_KEY); without the key it falls back to "chatterbox"
 inworld_model = "inworld-tts-2"
 inworld_rate = 1.1   # speakingRate (0.5-1.5); the monster speaks at 0.95
-secs_per_word = 0.34   # spoken length estimate per word for the writer and gate (Chatterbox measured 0.31, Inworld at 1.1x ~0.34)
+secs_per_word = 0.56   # spoken length estimate per word for the writer and gate (Chatterbox measured 0.31; Inworld measured 0.56 in a real render 2026-12-20, incl. per-line breath)
 # cast voice names (Kokoro ids the writer picks) -> Inworld voices; check them against the voice list
 inworld_voices = { am_liam = "Alex", af_bella = "Ashley", af_nicole = "Ashley", am_onyx = "Dennis" }
 # who the POV writer may cast (Inworld voice -> the free voice used if Inworld is unavailable); a new set never reuses the last set's voices

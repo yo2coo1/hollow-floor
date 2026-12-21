@@ -90,7 +90,7 @@ def _claude(prompt):
     import anthropic
     model = CONFIG.get("writer", {}).get("claude_model", "claude-haiku-5-5")
     client = anthropic.Anthropic(api_key=secret("ANTHROPIC_API_KEY"), max_retries=4)
-    with client.messages.stream(model=model, max_tokens=32000, output_config={"effort": "medium"},
+    with client.messages.stream(model=model, max_tokens=64000, output_config={"effort": "medium"},
                                 system="You write original short horror stories for a video channel. Answer with ONE JSON object only.",
                                 messages=[{"role": "user", "content": prompt}]) as stream:
         msg = stream.get_final_message()
