@@ -131,7 +131,8 @@ def render_part(con, sid, s, key):
         scene = out / key / ("scene.pov.json" if s.get("engine") == "pov" else "scene.resolved.json")
         subprocess.run(["node", str(ROOT / "render/render.js"), str(scene), "x", "--thumb", str(t),
                         str(out / f"{key}_thumb{v}.jpg"), th[v], "PART 1" if part == 1 else "PART 2"], check=True)
-    art = storage.stage([out / f"{key}.mp4", out / f"{key}_thumbA.jpg", out / f"{key}_thumbB.jpg"])
+    (out / f"{key}_cover.txt").write_text(str(r.get("cover", r["thumbs"][0])))  # best frame, for the TikTok cover (and YouTube if custom thumbnails stay blocked)
+    art = storage.stage([out / f"{key}.mp4", out / f"{key}_thumbA.jpg", out / f"{key}_thumbB.jpg", out / f"{key}_cover.txt"])
     con.execute("INSERT INTO videos (story_id, part, branch, file_path, thumbnail_path, seconds, rendered_at, status, artifact) VALUES (?,?,?,?,?,?,?, 'rendered', ?) "
                 "ON CONFLICT(story_id, part) DO UPDATE SET branch=excluded.branch, file_path=excluded.file_path, thumbnail_path=excluded.thumbnail_path, "
                 "seconds=excluded.seconds, rendered_at=excluded.rendered_at, status='rendered', artifact=excluded.artifact",
@@ -308,7 +309,8 @@ def step_post(con, now, dry_run=False):
                 url = f"https://youtube.com/shorts/{vid}"
             elif p["platform"] == "tiktok":
                 from . import tiktok
-                pid = youtube.retry(tiktok.upload, storage.ensure(p["file_path"], p["artifact"]), p["caption"],
+                vf = storage.ensure(p["file_path"], p["artifact"]); cv = vf.with_name(vf.stem + "_cover.txt")
+                pid = youtube.retry(tiktok.upload, vf, p["caption"], cover_ms=int(float(cv.read_text()) * 1000) if cv.exists() else 1000,
                                     private=P.get("tiktok_private", True))
                 url = f"tiktok://publish/{pid}"
             elif p["platform"] == "instagram":

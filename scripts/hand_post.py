@@ -84,6 +84,9 @@ def due(data):
             if got > CONFIG["video"]["max_seconds"]:  # owner 2026-12-20: never post anything over 60 s
                 raise RuntimeError(f"posting copy is {got:.1f}s, over the {CONFIG['video']['max_seconds']}s limit: refused")
             item["file"] = str(dst)
+            cv = src.with_name(src.stem + "_cover.txt")
+            if cv.exists():
+                item["cover_seconds"] = float(cv.read_text())  # pick this frame as the TikTok cover
         except Exception as e:
             item["error"] = f"{type(e).__name__}: {e}"[:300]
         out.append(item)
@@ -187,6 +190,9 @@ def tiktok_due(data):
             if got > CONFIG["video"]["max_seconds"]:  # owner 2026-12-20: never post anything over 60 s
                 raise RuntimeError(f"posting copy is {got:.1f}s, over the {CONFIG['video']['max_seconds']}s limit: refused")
             item["file"] = str(dst)
+            cv = src.with_name(src.stem + "_cover.txt")
+            if cv.exists():
+                item["cover_seconds"] = float(cv.read_text())  # pick this frame as the TikTok cover
         except Exception as e:
             item["error"] = f"{type(e).__name__}: {e}"[:300]
         out.append(item)

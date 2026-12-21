@@ -46,12 +46,23 @@ window.HF = {
     return true;
   },
   setThumb(th) { spec.thumb = th; },
+  probe(t) { return st.probe(t); },
+  frameInfo() { const d = ctx.getImageData(0, 0, out.width, out.height, { willReadFrequently: true }).data; let s = 0, n = 0;   // mean brightness of the last drawn frame
+    for (let i = 0; i < d.length; i += 4 * 97) { s += d[i] * 0.3 + d[i + 1] * 0.6 + d[i + 2] * 0.1; n++; } return s / n / 255; },
   frame(t, mode) {
     const fx = st.update(t);
     lens.uniforms.flash.value = fx.flash || 0; lens.uniforms.red.value = fx.red || 0;
     composer.render();
     ctx.drawImage(R.domElement, 0, 0, out.width, out.height);
-    if (mode === 'thumb') drawThumb(ctx, spec.thumb || {}, out.width, out.height);
+    if (mode === 'thumb') {   // zoom in on the monster's face (frame rendered at 2x so the crop stays sharp), then grade + text on a 1080x1920 canvas
+      const fin = Object.assign(document.createElement('canvas'), { width: 1080, height: 1920 }), fc = fin.getContext('2d'), z = spec.thumb?.zoom || 1;
+      const f = spec.thumb?.focus, cw = out.width / z, ch = out.height / z;
+      let sx = f ? (f.x + 1) / 2 * out.width - cw / 2 : 0, sy = f ? (1 - f.y) / 2 * out.height - ch * 0.3 : 0;   // face lands ~40% down
+      sx = Math.min(out.width - cw, Math.max(0, sx)); sy = Math.min(out.height - ch, Math.max(0, sy));
+      fc.filter = 'contrast(1.12) saturate(1.1) brightness(1.08)'; fc.drawImage(out, sx, sy, cw, ch, 0, 0, 1080, 1920); fc.filter = 'none';
+      drawThumb(fc, spec.thumb || {}, 1080, 1920);
+      return fin.toDataURL('image/jpeg', 0.88).slice(23);
+    }
     else if (mode !== 'clean') drawPovOverlay(ctx, { ...(spec.overlay || {}), lines: spec.lines || [] }, t, out.width, out.height);
     return out.toDataURL('image/jpeg', 0.92).slice(23);
   },

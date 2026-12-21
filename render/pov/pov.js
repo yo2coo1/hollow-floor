@@ -394,5 +394,15 @@ export function buildPov(spec, aspect) {
     }
     return { flash, red };
   }
-  return { scene, cam, update };
+  // thumbnail finder: where the monster's face sits on screen at time t (NDC x,y; d = metres), or null if it's not in view
+  function probe(t) {
+    const fx = update(t); cam.updateMatrixWorld(true);
+    const m = Object.entries(C).find(([w]) => spec.cast[w].kind === 'monster'); if (!m || !m[1].root.visible) return null;
+    const head = m[1].headG, p = head.getWorldPosition(new THREE.Vector3()), d = p.distanceTo(cam.position);
+    const n = p.clone().project(cam); if (n.z > 1 || Math.abs(n.x) > 0.85 || n.y < -0.3 || n.y > 0.85) return null;
+    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()));   // does the face point at us?
+    const face = fwd.dot(cam.position.clone().sub(p).normalize());
+    return { x: n.x, y: n.y, d, face, flash: fx.flash, red: fx.red };
+  }
+  return { scene, cam, update, probe };
 }

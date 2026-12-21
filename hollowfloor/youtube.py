@@ -135,7 +135,8 @@ def upload(path, title, description, tags, privacy="private", publish_at=None, t
                                              headers={"Authorization": f"Bearer {token}", "Content-Type": "image/jpeg"})
             urllib.request.urlopen(req, timeout=60).read()
         except Exception as e:  # the video is already up: any thumbnail problem must not fail (and re-upload) the post
-            log.warning("thumbnail not set for %s: %s", vid, getattr(e, "code", e))
+            log.warning("thumbnail not set for %s: %s%s", vid, getattr(e, "code", e),
+                        " (custom thumbnails need the channel's phone verification: owner step; YouTube picks a frame until then)" if getattr(e, "code", 0) == 403 else "")
     return vid
 
 
