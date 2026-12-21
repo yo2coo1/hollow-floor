@@ -41,6 +41,8 @@ function lin(keys, t, def) {   // straight-line interpolation (walking at a stea
   return keys[keys.length - 1].slice(1);
 }
 const step = (keys, t, def) => { let v = def; for (const k of keys || []) if (t >= k[0]) v = k[1]; return v; };
+// like step, but each change fades in over r seconds: light changes read as one take, not as hard cuts (boss chat 2026-12-20)
+const glide = (keys, t, def, r) => { let v = def, p = def, t0 = -1e9; for (const k of keys || []) if (t >= k[0]) { p = v; v = k[1]; t0 = k[0]; } return p + (v - p) * Math.min(1, (t - t0) / r); };
 // smooth deterministic noise, -1..1
 const noise = (t, s) => Math.sin(t * (1.1 + s * 0.31) + s * 2.3) * 0.55 + Math.sin(t * (2.7 + s * 0.17) + s) * 0.3 + Math.sin(t * (5.3 + s * 0.07) + s * 4.1) * 0.15;
 
@@ -335,7 +337,7 @@ export function buildPov(spec, aspect) {
     beam.intensity = step(spec.beam, t, 1) ? (spec.beamPower ?? 14) : 0; A.lens.visible = beam.intensity > 0; A.cone.visible = beam.intensity > 0; glow.intensity = beam.intensity ? 0.25 : 0;
 
     // ---- the lamps: the story's power level, and one sconce that never quite stops stuttering
-    const power = step(spec.lamps, t, 1);
+    const power = glide(spec.lamps, t, 1, 0.25);
     lampL.forEach(([l, full], i) => {
       const idle = i === 1 && Math.sin(t * 2.1) > 0.82 && Math.sin(t * 37) > 0 ? 0.25 : 1;   // a short buzzing dip every few seconds
       l.intensity = full * power * idle; const sh = set.shades[i - (spec.endLight !== false ? 1 : 0)];
