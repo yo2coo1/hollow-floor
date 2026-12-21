@@ -54,6 +54,15 @@ window.HF = {
     lens.uniforms.flash.value = fx.flash || 0; lens.uniforms.red.value = fx.red || 0;
     composer.render();
     ctx.drawImage(R.domElement, 0, 0, out.width, out.height);
+    if (mode === 'thumb' && spec.thumb?.avatar) {   // profile picture: square crop on the face, red tint, vignette, no text
+      const A = 1024, fin = Object.assign(document.createElement('canvas'), { width: A, height: A }), fc = fin.getContext('2d'), f = spec.thumb.focus || { x: 0, y: 0.3 };
+      const side = out.width / (spec.thumb.zoom || 3), cx = (f.x + 1) / 2 * out.width, cy = (1 - f.y) / 2 * out.height;
+      const sx = Math.min(out.width - side, Math.max(0, cx - side / 2 + side * (spec.thumb.dx || 0))), sy = Math.min(out.height - side, Math.max(0, cy - side / 2 + side * (spec.thumb.dy || 0)));
+      fc.filter = 'grayscale(1) contrast(1.5) brightness(1.35)'; fc.drawImage(out, sx, sy, side, side, 0, 0, A, A); fc.filter = 'none';
+      fc.globalCompositeOperation = 'multiply'; fc.fillStyle = '#ff4040'; fc.fillRect(0, 0, A, A); fc.globalCompositeOperation = 'source-over';
+      const v = fc.createRadialGradient(A / 2, A / 2, A * 0.3, A / 2, A / 2, A * 0.72); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.85)'); fc.fillStyle = v; fc.fillRect(0, 0, A, A);
+      return fin.toDataURL('image/jpeg', 0.92).slice(23);
+    }
     if (mode === 'thumb') {   // zoom in on the monster's face (frame rendered at 2x so the crop stays sharp), then grade + text on a 1080x1920 canvas
       const fin = Object.assign(document.createElement('canvas'), { width: 1080, height: 1920 }), fc = fin.getContext('2d'), z = spec.thumb?.zoom || 1;
       const f = spec.thumb?.focus, cw = out.width / z, ch = out.height / z;

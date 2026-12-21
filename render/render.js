@@ -88,7 +88,7 @@ export async function render(scenePath, outPath, { scale, audio = null, still = 
       const page = await openPage();
       if (still.thumb && spec.engine === 'pov') {   // POV thumbnail: find the face at this moment and zoom on it (further away = more zoom)
         const f = await page.evaluate(t => window.HF.probe(t), still.t);
-        if (f) Object.assign(still.thumb, { focus: { x: f.x, y: f.y }, zoom: Math.min(3, Math.max(1.2, f.d / 2.8)) });
+        if (f) Object.assign(still.thumb, { focus: { x: f.x, y: f.y }, zoom: still.thumb.zoom || Math.min(3, Math.max(1.2, f.d / 2.8)) });
       }
       const b64 = await page.evaluate((t, th) => { if (th) window.HF.setThumb(th); return window.HF.frame(t, th ? 'thumb' : undefined); }, still.t, still.thumb || null);
       writeFileSync(still.out, Buffer.from(b64, 'base64'));
@@ -143,6 +143,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     scale: opt('--scale') ? Number(opt('--scale')) : undefined,
     audio: opt('--audio'), best: bst,
     still: st >= 0 ? { t: Number(rest[st + 1]), out: rest[st + 2] }
-      : th >= 0 ? { t: Number(rest[th + 1]), out: rest[th + 2], thumb: { text: rest[th + 3], badge: rest[th + 4], style: opt('--style') || 'mono', ep: opt('--ep') } } : null,
+      : th >= 0 ? { t: Number(rest[th + 1]), out: rest[th + 2], thumb: { text: rest[th + 3], badge: rest[th + 4], style: opt('--style') || 'mono', ep: opt('--ep'), avatar: rest.includes('--avatar'), zoom: Number(opt('--zoom')) || undefined, dy: Number(opt('--dy')) || 0, dx: Number(opt('--dx')) || 0 } } : null,
   }).then(r => { if (r?.best) console.log('BEST ' + JSON.stringify(r.best)); }).catch(e => { console.error(e.message); process.exit(1); });
 }

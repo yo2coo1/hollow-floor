@@ -21,3 +21,5 @@ No music, voices, footage or scripts from other channels are used.
 Story pictures are generated for this channel by Google's Gemini image model (gemini-3.1-flash-lite-image) from our own
 prompts. They are our own generated output (no third-party artwork, characters or styles are referenced) and are kept in
 the private data repo, not here.
+
+- Profile picture options (brand/avatar_options): own-made, rendered from our own 3D monster models (render/pov) with a red tint. No outside assets.
