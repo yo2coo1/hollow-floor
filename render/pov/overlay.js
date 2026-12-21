@@ -88,6 +88,13 @@ export function drawThumb(ctx, th, W, H) {   // thumbnail: grade + vignette, 2-4
     ctx.fillStyle = last ? '#ff3b3b' : '#ffffff'; ctx.fillText(r, W / 2, y); ctx.shadowBlur = 0; });
   if (th.badge) { const s = Math.round(W * 0.05); ctx.font = `${s}px ${FONT}`; const w = ctx.measureText(th.badge).width + s * 1.8;
     ctx.beginPath(); ctx.roundRect(W / 2 - w / 2, H * 0.13 - s, w, s * 2, s * 0.5); ctx.fillStyle = '#d8262f'; ctx.fill(); ctx.lineWidth = s * 0.12; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillText(th.badge, W / 2, H * 0.13 + 1); }
+  // series mark: every thumbnail carries the channel name, so the profile grid reads as one show
+  const st = th.style || 'frame', m = Math.round(W * 0.03); ctx.font = `${m}px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = m * 0.25; ctx.strokeStyle = '#000';
+  if (st === 'frame') { ctx.lineWidth = W * 0.022; ctx.strokeStyle = '#c4161c'; ctx.strokeRect(W * 0.011, W * 0.011, W * 0.978, H - W * 0.022); }
+  if (st === 'bar') { ctx.fillStyle = '#000'; ctx.fillRect(0, H * 0.9, W, H * 0.1); ctx.fillStyle = '#c4161c'; ctx.fillRect(0, H * 0.9, W, H * 0.006); }
+  ctx.font = `${m}px ${FONT}`; ctx.fillStyle = st === 'bar' ? '#ffffff' : 'rgba(255,255,255,0.85)'; ctx.textAlign = 'center';
+  const tag = 'HOLLOW FLOOR' + (th.ep ? ' · EP ' + th.ep : ''), ty = st === 'bar' ? H * 0.95 : H * 0.955;
+  if (st !== 'bar') ctx.strokeText(tag, W / 2, ty); ctx.fillText(tag, W / 2, ty);
   ctx.restore();
 }
 

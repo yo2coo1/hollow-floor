@@ -59,7 +59,8 @@ window.HF = {
       const f = spec.thumb?.focus, cw = out.width / z, ch = out.height / z;
       let sx = f ? (f.x + 1) / 2 * out.width - cw / 2 : 0, sy = f ? (1 - f.y) / 2 * out.height - ch * 0.3 : 0;   // face lands ~40% down
       sx = Math.min(out.width - cw, Math.max(0, sx)); sy = Math.min(out.height - ch, Math.max(0, sy));
-      fc.filter = 'contrast(1.12) saturate(1.1) brightness(1.08)'; fc.drawImage(out, sx, sy, cw, ch, 0, 0, 1080, 1920); fc.filter = 'none';
+      fc.filter = spec.thumb?.style === 'mono' ? 'grayscale(1) contrast(1.35) brightness(1.2)' : 'contrast(1.12) saturate(1.1) brightness(1.08)'; fc.drawImage(out, sx, sy, cw, ch, 0, 0, 1080, 1920); fc.filter = 'none';
+      if (spec.thumb?.style === 'mono') { fc.globalCompositeOperation = 'multiply'; fc.fillStyle = '#ff5a5a'; fc.fillRect(0, 0, 1080, 1920); fc.globalCompositeOperation = 'source-over'; }
       drawThumb(fc, spec.thumb || {}, 1080, 1920);
       return fin.toDataURL('image/jpeg', 0.88).slice(23);
     }

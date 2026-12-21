@@ -130,7 +130,8 @@ def render_part(con, sid, s, key):
     for v, t in zip("AB", r["thumbs"]):
         scene = out / key / ("scene.pov.json" if s.get("engine") == "pov" else "scene.resolved.json")
         subprocess.run(["node", str(ROOT / "render/render.js"), str(scene), "x", "--thumb", str(t),
-                        str(out / f"{key}_thumb{v}.jpg"), th[v], "PART 1" if part == 1 else "PART 2"], check=True)
+                        str(out / f"{key}_thumb{v}.jpg"), th[v], "PART 1" if part == 1 else "PART 2",
+                        "--style", CONFIG.get("thumbnail", {}).get("style", "frame"), "--ep", str(sid)], check=True)
     (out / f"{key}_cover.txt").write_text(str(r.get("cover", r["thumbs"][0])))  # best frame, for the TikTok cover (and YouTube if custom thumbnails stay blocked)
     art = storage.stage([out / f"{key}.mp4", out / f"{key}_thumbA.jpg", out / f"{key}_thumbB.jpg", out / f"{key}_cover.txt"])
     con.execute("INSERT INTO videos (story_id, part, branch, file_path, thumbnail_path, seconds, rendered_at, status, artifact) VALUES (?,?,?,?,?,?,?, 'rendered', ?) "

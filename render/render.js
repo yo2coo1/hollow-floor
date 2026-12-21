@@ -143,6 +143,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     scale: opt('--scale') ? Number(opt('--scale')) : undefined,
     audio: opt('--audio'), best: bst,
     still: st >= 0 ? { t: Number(rest[st + 1]), out: rest[st + 2] }
-      : th >= 0 ? { t: Number(rest[th + 1]), out: rest[th + 2], thumb: { text: rest[th + 3], badge: rest[th + 4] } } : null,
+      : th >= 0 ? { t: Number(rest[th + 1]), out: rest[th + 2], thumb: { text: rest[th + 3], badge: rest[th + 4], style: opt('--style') || 'frame', ep: opt('--ep') } } : null,
   }).then(r => { if (r?.best) console.log('BEST ' + JSON.stringify(r.best)); }).catch(e => { console.error(e.message); process.exit(1); });
 }
