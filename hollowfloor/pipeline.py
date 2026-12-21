@@ -87,6 +87,21 @@ def next_part1_slots(con, now, horizon_h=36):
         d += timedelta(days=1)
 
 
+def heavy_ok(now):
+    """Factory work (writing, rendering: up to ~90 min) vs poster work (seconds). HF_MODE=post never does the heavy part; a
+    scheduled factory run (HF_GUARD=1) also stays out of the way when a post slot is under 100 min away, so a slow run can
+    never make a slot late (the whole pipeline shares one database file, so runs wait in one line)."""
+    if os.environ.get("HF_MODE", "factory") == "post":
+        return False
+    if os.environ.get("HF_GUARD"):
+        nxt = min(datetime.combine(d, time(*map(int, h.split(":"))), TZ).astimezone(timezone.utc)
+                  for d in (now.astimezone(TZ).date(), now.astimezone(TZ).date() + timedelta(days=1)) for h in S["post_times_local"]
+                  if datetime.combine(d, time(*map(int, h.split(":"))), TZ).astimezone(timezone.utc) > now)
+        if nxt - now < timedelta(minutes=100):
+            log.info("factory work skipped: a post slot is %d min away", (nxt - now).total_seconds() // 60); return False
+    return True
+
+
 def taken_slots(con):
     return {r[0] for r in con.execute("SELECT DISTINCT p.scheduled_at FROM posts p JOIN videos v ON v.id=p.video_id WHERE v.part=1")}
 
@@ -558,6 +573,8 @@ def step_rerender(con):
 
 def needs_render(con, now):
     """Cheap check the workflow runs first, so the heavy render tools are only installed when needed."""
+    if not heavy_ok(now):
+        return False
     if con.execute("SELECT 1 FROM posts WHERE status='failed' AND error LIKE '%not found (expired?)%'").fetchone():
         return True  # an approved video's render expired before it posted: step_rerender makes it again
     if not S.get("hold_new_part1") and [t for t in next_part1_slots(con, now) if iso(t) not in taken_slots(con)]:
@@ -602,6 +619,8 @@ def tick(dry_run=False, write=True):
                      ("votes", lambda: step_votes(con, now)), ("rerender", lambda: step_rerender(con)), ("post", lambda: step_post(con, now, dry_run)),
                      ("metrics", lambda: __import__("hollowfloor.analytics", fromlist=["x"]).step_metrics(con, now)),
                      ("autopilot", lambda: autopilot_notice(con, now)), ("queue", lambda: step_queue_low(con, now)), ("summary", lambda: step_daily_summary(con, now))]:
+        if name in ("plan", "votes", "rerender") and not heavy_ok(now):
+            done.append(f"{name} skipped (poster run)"); continue
         try:
             fn(); done.append(f"{name} ok")
         except Exception as e:  # one failing step never stops the others

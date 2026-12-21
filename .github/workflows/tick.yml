@@ -5,10 +5,16 @@ on:
     inputs:
       dry_run: {description: "Do everything except really posting", type: boolean, default: true}
       scratch: {description: "Use a throwaway copy of the database (test run, nothing saved)", type: boolean, default: true}
+      mode: {description: "factory = write and render videos (slow, up to ~90 min); post = only upload what is ready (fast)", type: choice, options: [factory, post], default: factory}
       selftest: {description: "Only render the short test clip (checks voice + renderer; nothing posted or saved)", type: boolean, default: false}
   # 11 scheduled runs a day at the moments that matter (times UTC; New York = UTC-5, UTC-4 in summer).
   # These run in the cloud with the owner's PC off; the PC task HollowFloor-kick is only a backup.
   schedule:
+    # FACTORY runs (write + render, slow): 04:17, 09:17, 14:17, 18:37 and 23:17 UTC; each ends well before a post slot.
+    # POSTER runs (upload only, minutes): the slot and backup times below. A scheduled factory run also skips its heavy work
+    # when a slot is under 100 min away (HF_GUARD), so nothing waits behind it.
+    - cron: "17 4 * * *"   # factory
+    - cron: "17 23 * * *"  # factory
     - cron: "17 9 * * *"   # 04:17 NY  votes close for 12:00 Part 1s; plan/render tomorrow's slots
     - cron: "17 14 * * *"  # 09:17 NY  votes close for 17:00 Part 1s
     - cron: "2 17 * * *"   # 12:02 NY  post slot 1
@@ -26,8 +32,11 @@ permissions: {contents: read, actions: read, issues: write}
 jobs:
   tick:
     runs-on: ubuntu-latest
-    timeout-minutes: 240   # public repo: minutes are free; the expressive voice takes ~10-15 min per part on CPU
+    timeout-minutes: ${{ ((github.event_name == 'schedule' && !contains(fromJSON('["2 17 * * *","24 17 * * *","2 22 * * *","24 22 * * *","2 2 * * *","24 2 * * *","30 3 * * *","30 6 * * *"]'), github.event.schedule)) || (github.event_name == 'workflow_dispatch' && inputs.mode != 'post')) && 100 || 25 }}   # a hung run frees the line in 100 min (factory) / 25 min (poster) instead of 4 hours
     env:
+      HF_MODE: ${{ ((github.event_name == 'schedule' && !contains(fromJSON('["2 17 * * *","24 17 * * *","2 22 * * *","24 22 * * *","2 2 * * *","24 2 * * *","30 3 * * *","30 6 * * *"]'), github.event.schedule)) || (github.event_name == 'workflow_dispatch' && inputs.mode != 'post')) && 'factory' || 'post' }}
+      HF_GUARD: ${{ github.event_name == 'schedule' && '1' || '' }}
+      HF_MAX_RENDERS: "1"
       DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
       DISCORD_REVIEWS_CHANNEL_ID: ${{ secrets.DISCORD_REVIEWS_CHANNEL_ID }}
       DISCORD_ALERTS_CHANNEL_ID: ${{ secrets.DISCORD_ALERTS_CHANNEL_ID }}

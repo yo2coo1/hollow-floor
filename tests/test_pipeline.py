@@ -101,4 +101,14 @@ os.environ["HF_DB"] = str(tmp / "t2.db"); os.environ["HF_MAX_RENDERS"] = "1"
 con2 = db.connect(); made.clear(); clock["now"] = T
 pipeline.step_plan_part1(con2, clock["now"])
 assert con2.execute("SELECT COUNT(*) FROM videos").fetchone()[0] == 1
+# factory vs poster: a poster run never does heavy work; a guarded factory run keeps off the 100 minutes before a slot
+_now = pipeline.utcnow()
+os.environ["HF_MODE"] = "post"; assert not pipeline.heavy_ok(_now)
+os.environ["HF_MODE"] = "factory"; os.environ.pop("HF_GUARD", None); assert pipeline.heavy_ok(_now)
+os.environ["HF_GUARD"] = "1"
+_slot = pipeline.utcnow().astimezone(pipeline.TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+_t = _slot + timedelta(minutes=60 * 12)  # 12:00 local, a slot in the config
+assert not pipeline.heavy_ok(_t.astimezone(timezone.utc) - timedelta(minutes=50))
+assert pipeline.heavy_ok(_t.astimezone(timezone.utc) - timedelta(minutes=130))
+os.environ.pop("HF_GUARD", None); os.environ["HF_MODE"] = "factory"
 print("pipeline self-check: OK")

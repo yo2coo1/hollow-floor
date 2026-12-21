@@ -70,7 +70,10 @@ def footfalls(walk, duration, dt=1 / 240):
 
 def best_frames(scene):
     """Moments (seconds, best first) where the monster's face is big, facing us, near the middle and lit: free, no AI. [] if it never shows."""
-    r = subprocess.run(["node", str(ROOT / "render/render.js"), str(scene), "x", "--best"], capture_output=True, text=True)
+    try:
+        r = subprocess.run(["node", str(ROOT / "render/render.js"), str(scene), "x", "--best"], capture_output=True, text=True, timeout=900)
+    except subprocess.TimeoutExpired:
+        return []
     m = re.search(r"^BEST (.*)$", r.stdout, re.M)
     return [c["t"] for c in json.loads(m[1])] if m else []
 
@@ -106,7 +109,7 @@ def build(ep_path, out_mp4, scale=1.0, still=None):
             "quality": ep.get("quality", {"scale": 1, "bloom": True})}
     (work / "scene.pov.json").write_text(json.dumps(spec, indent=1), encoding="utf-8")
     if still is not None:
-        subprocess.run(["node", str(ROOT / "render/render.js"), str(work / "scene.pov.json"), str(out), "--still", str(still[0]), still[1]], check=True)
+        subprocess.run(["node", str(ROOT / "render/render.js"), str(work / "scene.pov.json"), str(out), "--still", str(still[0]), still[1]], check=True, timeout=900)
         return {"still": still[1]}
     # sound: quiet room tone, a footstep on every footfall, the story's cues; hits get a short planned silence before them
     snd = R(ep.get("sound", {}))
@@ -125,7 +128,7 @@ def build(ep_path, out_mp4, scale=1.0, still=None):
     # what the quality gate reads: captions (word timings), jolts (a POV scare lands on a flinch, not on a cut)
     (work / "scene.resolved.json").write_text(json.dumps({"duration": duration, "fps": fps, "captions": words, "events": [],
                                                           "jolts": spec.get("jolts", []), "engine": "pov"}, indent=1), encoding="utf-8")
-    subprocess.run(["node", str(ROOT / "render/render.js"), str(work / "scene.pov.json"), str(out), "--audio", str(mix), "--scale", str(scale)], check=True)
+    subprocess.run(["node", str(ROOT / "render/render.js"), str(work / "scene.pov.json"), str(out), "--audio", str(mix), "--scale", str(scale)], check=True, timeout=3000)  # a hung renderer fails the step in 50 min instead of holding the line for hours
     j = spec.get("jolts") or [2.0]  # thumbnails: the first scare's face, and the last scare a moment later
     thumbs = [round(min(j[0] + 0.8, end), 2), round(min(j[-1] + 2.5, end), 2)]
     best = best_frames(work / "scene.pov.json")  # the monster's best close-up beats the scare-time guess above
