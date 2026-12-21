@@ -84,19 +84,19 @@ def screen(ep):
     """What the viewer sees before each spoken line, in plain words: for checking that every line fits the picture."""
     you, place = ep.get("you"), ep.get("place", {}).get("name", "the hall")
     kind = ep.get("place", {}).get("kind", "museum")
-    state = {"with": None, "held": None, "monster": "not seen yet", "moving": "standing", "dark": False, "facing": "down the hall",
+    state = {"with": None, "at": "right in front of you", "held": None, "monster": "not seen yet", "moving": "standing", "dark": False, "facing": "down the hall",
              "lamps": "a few old lamps glow dimly; one keeps buzzing and dipping"}
     out = []
     did = []  # silent beats since the last line, so the editor sees the action between two lines
     NAMES = {"flee": "you ran", "taken": "the monster grabbed {who} and every lamp died", "appear": "the monster appeared", "meet": "you met {who}",
-             "pull": "you pulled them free", "turn": "you turned to run", "look_back": "you stopped and looked back",
-             "resume": "Part 2 picks up the moment Part 1 ended", "walk": "you walked", "flicker": "the lights flickered", "doors": "you reached the exit doors", "caught": "the monster caught you"}
+             "pull": "you rushed back to the monster and pulled them free of its grip", "turn": "you turned your back on it and ran for the way out", "look_back": "you stopped and looked back",
+             "resume": "Part 2 picks up the moment Part 1 ended: you near the way out, looking back at the monster holding them", "walk": "you walked", "flicker": "the lights flickered", "doors": "you reached the exit doors", "caught": "the monster caught you"}
     for b in ep.get("beats", []):
         d = b.get("do")
         if d in NAMES:
             did.append(NAMES[d].format(who=b.get("who", "them")))
         if d is None:
-            with_ = f"{state['with']} is right in front of you" if state["with"] else "nobody is with you"
+            with_ = f"{state['with']} is {state['at']}" if state["with"] else "nobody is with you"
             held = f"; the monster is holding {state['held']} by the shoulder" if state["held"] else ""
             pic = state["dark"] if state["dark"] else f"{place} ({PLACES.get(kind, PLACES['museum'])[0]}): you are {state['moving']}, facing {state['facing']}; the lamps: {state['lamps']}; {with_}{held}; the monster: {state['monster']}"
             out.append({"see": pic, "who": b.get("who"), "say": b.get("say", ""), **({"just_happened": ", ".join(did)} if did else {})})
@@ -110,11 +110,11 @@ def screen(ep):
         elif d in ("stop", "sound", "meet"):
             state["moving"] = "standing still"
         if d == "meet":
-            state["with"] = b.get("who")
+            state["with"], state["at"] = b.get("who"), "right in front of you"
         elif d == "appear":
             state["monster"] = "far down the hall, running at you"
         elif d == "flee":
-            state["moving"], state["facing"] = "running for the way out" + (f", holding {state['with']}'s hand" if state["with"] else ", alone"), "the way out"
+            state["moving"], state["facing"], state["at"] = "running for the way out" + (", alone" if not state["with"] else ""), "the way out", "beside you, holding your hand"
         elif d == "taken":
             state["held"], state["with"], state["monster"] = b.get("who"), None, "has caught them"
             state["lamps"] = "dead: only your flashlight lights anything"
@@ -124,14 +124,15 @@ def screen(ep):
             else:
                 state["lamps"] = "dead: only your flashlight lights anything" if b.get("out") else "flickering, buzzing on and off"
         elif d == "look_back":
-            state["moving"], state["facing"], state["monster"] = "standing still", "him", "a few steps away, staring at you"
+            state["moving"], state["facing"], state["monster"] = "standing still near the way out, looking back", "him", "a few steps away, staring at you"
         elif d == "resume":
-            state.update(held=b.get("who"), monster="a few steps away, staring at you", moving="standing still by the way out", facing="him",
+            state.update(held=b.get("who"), monster="a few steps away, staring at you", moving="standing still near the way out, looking back", facing="him",
                          lamps="dead: only your flashlight lights anything")
         elif d == "pull":
-            state["with"], state["held"], state["monster"] = state["held"], None, "right behind you"
+            state.update(**{"with": state["held"], "held": None, "at": "beside you, holding your hand", "moving": "standing right in front of the monster",
+                            "monster": "right in front of you, reaching for you both"})
         elif d == "turn":
-            state["facing"] = "the way out (the monster is behind you)"
+            state.update(facing="the way out", moving="running for the way out", monster="right behind you, chasing (you can't see it now)")
         elif d == "doors":
             if b.get("open", True):
                 state["dark"] = "the screen is black: you got out through the exit doors (only voices)"

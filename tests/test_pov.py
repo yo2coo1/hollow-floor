@@ -85,4 +85,18 @@ assert _json('{"a": 1}\n{"b": 2}') == {"a": 1} and _json('Sure:\n```json\n{"a": 
 _old = {"cast": {"m": {"kind": "monster", "form": "blank", "body": "tall"}}}
 assert all(_pw._shape(_old) != ("blank", "tall") for _ in range(40)), "the code picks a monster shape unlike the last set's"
 assert "use exactly this form and body" in _pw._prompt({"premise": "x"}, [], kind="museum", shape=("eyes", "hunched"))
+# the monster-hint gate checks the line the appear beat follows, not the first line that happens to share its word
+_ep = {"cast": {"me": {}, "monster": {"kind": "monster", "voice": "x"}}, "you": "me", "beats": [
+    {"who": "me", "mood": "calm", "say": "Just one more door here."},
+    {"do": "walk", "secs": 1}, {"who": "me", "mood": "tense", "say": "Something is standing there, by the door."},
+    {"do": "appear", "who": "monster", "on": "door"}]}
+_ep["lines"] = D.lines(_ep)
+assert not [x for x in story.pov_problems(_ep, beats=True) if "hints" in x], story.pov_problems(_ep, beats=True)
+_ep["beats"].insert(0, {"do": "appear", "who": "monster", "on": "door"}); _ep["beats"].pop()
+_ep["lines"] = D.lines(_ep)
+assert [x for x in story.pov_problems(_ep, beats=True) if "hints" in x]
+# Part 2 screen notes never say the monster is behind you while you face it
+_sc = D.screen({"you": "me", "beats": [{"do": "resume", "who": "ann", "by": "monster"}, {"who": "me", "say": "Ann!"},
+    {"do": "pull"}, {"who": "ann", "say": "Thank you."}, {"do": "turn"}, {"who": "me", "say": "Run!"}]})
+assert "near the way out" in _sc[0]["see"] and "right behind" not in _sc[1]["see"] and "right behind you" in _sc[2]["see"], _sc
 print("pov self-check: OK")

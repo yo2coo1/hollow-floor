@@ -402,7 +402,7 @@ def write_one(con, llm=_llm, min_score=7):
                 try:
                     problems = screen_problems(s, llm)
                     if problems:  # rewrite only the flagged lines, then look again
-                        s = _mend(s, problems, llm); _tidy(s)
+                        s = _mend(s, problems, llm); _tidy(s); _pad(s); _trim(s); _tidy(s)  # the repair can lengthen a part
                         problems = check(s)  # shortcut: leftover nitpicks from the continuity editor only log, they no longer reject a story (owner: too strict)
                         log.warning("continuity notes left after one repair: %s", [str(x)[:90] for x in screen_problems(s, llm)][:3])
                 except Exception as e:  # the editor being busy must not stop the line either

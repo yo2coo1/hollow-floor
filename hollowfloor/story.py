@@ -364,10 +364,10 @@ def pov_problems(ep, beats=False):
     if beats:  # the director makes the walk, the light and the hiding; check the monster rule on the beats
         dos = [b.get("do") for b in ep.get("beats", [])]
         hint = next((i for i, l in enumerate(lines) if l.get("who") != "monster" and HINT.search(l.get("say", ""))), None)
-        for b in ep.get("beats", []):
+        for i, b in enumerate(ep.get("beats", [])):
             if b.get("do") == "appear":
-                at = _line_of(f"w:{b.get('on', '')}", lines)
-                if at is not None and (hint is None or at < hint or (at == hint and lines[at].get("who") == "monster")):
+                at = sum(1 for x in ep["beats"][:i] if "do" not in x) - 1  # the line it follows (the director looks for its word there)
+                if at < 0 or hint is None or at < hint or (at == hint and lines[at].get("who") == "monster"):
                     p.append(f"pov: {b.get('who')} appears at line {at} before the story hints at it")
         if "resume" not in dos and any(c.get("kind") == "monster" for c in cast.values()) and "appear" not in dos:
             p.append("pov: the monster is in the cast but never appears")
