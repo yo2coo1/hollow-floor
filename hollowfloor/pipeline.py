@@ -124,6 +124,7 @@ def render_part(con, sid, s, key):
             discord.alert(f"Pictures paused: {e}. Videos wait until next month or a higher [art] month_cap.")
             raise
     # quality gate: technical check + qc (audio, picture, captions, sync); up to 3 tries, every result logged
+    prev = None
     for attempt in range(3):
         if s.get("engine") == "pov":  # first-person story beats: the director lays out the take (render/pov)
             from . import pov_build
@@ -139,6 +140,9 @@ def render_part(con, sid, s, key):
         log_qc(sid, key, attempt, probs)
         if not probs:
             break
+        if probs == prev:  # the same fault twice: a third identical ~26 min render would only waste the run (2026-12-21: 80 min)
+            raise RuntimeError(f"quality gate failed twice with the same problem for story {sid} {key}: {probs}")
+        prev = probs
     else:
         raise RuntimeError(f"quality gate failed 3 times for story {sid} {key}: {probs}")
     th = metadata.versions(s.get("thumbs", {}).get(key, s.get("thumbnail_text", "")))

@@ -99,4 +99,6 @@ assert [x for x in story.pov_problems(_ep, beats=True) if "hints" in x]
 _sc = D.screen({"you": "me", "beats": [{"do": "resume", "who": "ann", "by": "monster"}, {"who": "me", "say": "Ann!"},
     {"do": "pull"}, {"who": "ann", "say": "Thank you."}, {"do": "turn"}, {"who": "me", "say": "Run!"}]})
 assert "near the way out" in _sc[0]["see"] and "right behind" not in _sc[1]["see"] and "right behind you" in _sc[2]["see"], _sc
+from hollowfloor import qc  # planned darkness (the lamps dying) must not fail the black/frozen picture checks
+assert qc.lamp_dark([[0, 1], [10, 0.05], [10.8, 1], [24.0, 0]], 50) == [(10, 11.3), (24.0, 50.5)], qc.lamp_dark([[0, 1], [10, 0.05], [10.8, 1], [24.0, 0]], 50)
 print("pov self-check: OK")

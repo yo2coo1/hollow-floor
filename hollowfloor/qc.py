@@ -102,12 +102,13 @@ def video_checks(mp4, scene, plan, m, probs):
     if not wh or wh[0] != (v["width"], v["height"]):
         probs.append(f"size {wh} (need {v['width']}x{v['height']})")
     dark = [(e["t"], e.get("until", e["t"] + 1)) for e in scene.get("events", []) if e["type"] in ("blackout", "off")]
+    dark += scene.get("dark_spans", [])  # first-person stories: the director's lamp-out moments are planned darkness
     log = _ff(["-i", str(mp4), "-vf", "blackdetect=d=0.4:pix_th=0.05", "-an", "-f", "null", "-"])
     black = [s for s in _spans(log, "black_start", "black_end") if not _inside(s[0], dark, 0.3)]
     if black:
         probs.append(f"black frames at {', '.join(f'{a:.1f}s' for a, _ in black)}")
     log = _ff(["-i", str(mp4), "-vf", "freezedetect=n=-45dB:d=2.5", "-an", "-f", "null", "-"])
-    frozen = [s for s in _spans(log, "freeze_start", "freeze_end") if s[0] < m["seconds"] - 5]  # the end card may hold
+    frozen = [s for s in _spans(log, "freeze_start", "freeze_end") if s[0] < m["seconds"] - 5 and not _inside(s[0], dark, 0.3)]  # the end card may hold
     if frozen:
         probs.append(f"frozen picture at {', '.join(f'{a:.1f}s' for a, _ in frozen)}")
     # strong first second: not dark, not flat, already moving
@@ -147,9 +148,18 @@ def caption_checks(scene, rv, speech, hop_s, m, probs):
         probs.append(f"{bad} caption(s) out of order")
 
 
+def lamp_dark(lamps, duration):
+    """[(from, to)] seconds where the first-person lamps are at power <= 0.1 (until they come back up, or the end)."""
+    lamps = sorted(lamps)
+    return [(t, next((t2 for t2, p2 in lamps if t2 > t and p2 > 0.1), duration) + 0.5) for t, p in lamps if p <= 0.1]
+
+
 def check(mp4, work):
     work = Path(work)
     scene = json.loads((work / "scene.resolved.json").read_text())
+    pp = work / "scene.pov.json"
+    if scene.get("engine") == "pov" and pp.exists():  # the lamps at power <= 0.1 are planned darkness (a taking, the lights dying)
+        scene["dark_spans"] = lamp_dark(json.loads(pp.read_text()).get("lamps", []), scene["duration"])
     plan_p = work / "soundplan.json"
     plan = json.loads(plan_p.read_text()) if plan_p.exists() else {"duration": scene["duration"]}
     m, probs = {}, []
