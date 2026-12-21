@@ -73,16 +73,28 @@ function endCard(ctx, ec, t, W, H) {   // Part 2: what you chose, THE END, and a
   ctx.restore();
 }
 
-export function drawThumb(ctx, th, W, H) {   // thumbnail: the frame, a dark band, 2-4 big words, a PART badge
+export function drawThumb(ctx, th, W, H) {   // thumbnail: grade + vignette, 2-4 huge words low in the safe zone (clear of TikTok/Shorts buttons), PART badge
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  const g = ctx.createLinearGradient(0, H * 0.55, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.75)');
-  ctx.fillStyle = g; ctx.fillRect(0, H * 0.55, W, H * 0.45);
-  const big = Math.round(W * 0.12), words = (th.text || '').toUpperCase().split(' '), rows = [];
-  for (const w of words) { const r = rows[rows.length - 1]; if (!r || (r + ' ' + w).length > 11) rows.push(w); else rows[rows.length - 1] = r + ' ' + w; }
-  ctx.font = `${big}px ${FONT}`; ctx.lineWidth = big * 0.2; ctx.strokeStyle = '#0b0a12';
-  rows.forEach((r, i) => { const y = H * 0.72 + (i - (rows.length - 1) / 2) * big * 1.08; ctx.strokeText(r, W / 2, y); ctx.fillStyle = i === rows.length - 1 ? '#ff4a4a' : '#ffffff'; ctx.fillText(r, W / 2, y); });
-  if (th.badge) { const s = Math.round(W * 0.045); ctx.font = `${s}px ${FONT}`; const w = ctx.measureText(th.badge).width + s * 1.6;
-    ctx.beginPath(); ctx.roundRect(W / 2 - w / 2, H * 0.1 - s, w, s * 2, s * 0.5); ctx.fillStyle = '#d8262f'; ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(th.badge, W / 2, H * 0.1 + 1); }
+  const v = ctx.createRadialGradient(W / 2, H * 0.42, W * 0.35, W / 2, H * 0.42, H * 0.7); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(20,0,0,0.65)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);   // dark red edges pull the eye to the face
+  const g = ctx.createLinearGradient(0, H * 0.5, 0, H * 0.9); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.8)');
+  ctx.fillStyle = g; ctx.fillRect(0, H * 0.5, W, H * 0.4);
+  const words = (th.text || '').toUpperCase().split(' ').filter(Boolean), rows = [];
+  for (const w of words) { const r = rows[rows.length - 1]; if (!r || (r + ' ' + w).length > 9) rows.push(w); else rows[rows.length - 1] = r + ' ' + w; }
+  const longest = Math.max(...rows.map(r => r.length), 1), big = Math.round(Math.min(W * 0.17, W * 0.94 / (longest * 0.78)));
+  ctx.font = `${big}px ${FONT}`; ctx.lineWidth = big * 0.22; ctx.strokeStyle = '#080808';
+  rows.forEach((r, i) => { const y = H * 0.7 + (i - (rows.length - 1) / 2) * big * 1.05, last = i === rows.length - 1;
+    ctx.strokeText(r, W / 2, y); ctx.shadowColor = last ? 'rgba(255,30,30,0.9)' : 'rgba(0,0,0,0)'; ctx.shadowBlur = big * 0.35;
+    ctx.fillStyle = last ? '#ff3b3b' : '#ffffff'; ctx.fillText(r, W / 2, y); ctx.shadowBlur = 0; });
+  if (th.badge) { const s = Math.round(W * 0.05); ctx.font = `${s}px ${FONT}`; const w = ctx.measureText(th.badge).width + s * 1.8;
+    ctx.beginPath(); ctx.roundRect(W / 2 - w / 2, H * 0.13 - s, w, s * 2, s * 0.5); ctx.fillStyle = '#d8262f'; ctx.fill(); ctx.lineWidth = s * 0.12; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillText(th.badge, W / 2, H * 0.13 + 1); }
+  // series mark: every thumbnail carries the channel name, so the profile grid reads as one show
+  const st = th.style || 'frame', m = Math.round(W * 0.03); ctx.font = `${m}px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = m * 0.25; ctx.strokeStyle = '#000';
+  if (st === 'frame') { ctx.lineWidth = W * 0.022; ctx.strokeStyle = '#c4161c'; ctx.strokeRect(W * 0.011, W * 0.011, W * 0.978, H - W * 0.022); }
+  if (st === 'bar') { ctx.fillStyle = '#000'; ctx.fillRect(0, H * 0.9, W, H * 0.1); ctx.fillStyle = '#c4161c'; ctx.fillRect(0, H * 0.9, W, H * 0.006); }
+  ctx.font = `${m}px ${FONT}`; ctx.fillStyle = st === 'bar' ? '#ffffff' : 'rgba(255,255,255,0.85)'; ctx.textAlign = 'center';
+  const tag = 'HOLLOW FLOOR' + (th.ep ? ' · EP ' + th.ep : ''), ty = st === 'bar' ? H * 0.95 : H * 0.955;
+  if (st !== 'bar') ctx.strokeText(tag, W / 2, ty); ctx.fillText(tag, W / 2, ty);
   ctx.restore();
 }
 

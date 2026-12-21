@@ -33,8 +33,9 @@ function serve() {
   return new Promise(r => srv.listen(0, '127.0.0.1', () => r(srv)));
 }
 
-export async function render(scenePath, outPath, { scale = 1, audio = null, still = null } = {}) {
+export async function render(scenePath, outPath, { scale, audio = null, still = null, best = false } = {}) {
   const spec = JSON.parse(await readFile(scenePath, 'utf8'));
+  scale ??= still?.thumb && spec.engine === 'pov' ? 2 : 1;   // POV thumbnails render at 2x so the zoom on the face stays sharp
   const errs = validateScene(spec);
   if (errs.length) throw new Error('scene invalid:\n  ' + errs.join('\n  '));
   const fps = spec.fps || 24,  /* 24 fps: blocky animation reads the same and renders 20% faster */ W = Math.round(1080 * scale / 2) * 2, H = Math.round(1920 * scale / 2) * 2;
@@ -49,7 +50,7 @@ export async function render(scenePath, outPath, { scale = 1, audio = null, stil
   });
   const browser = await launch();
   // Video default: basic shadows + 3D at 75% (2.3x faster on CPU, near-identical look). Stills/thumbnails: full quality.
-  if (still) spec.quality = {};  // stills and thumbnails: always full quality (one frame is cheap)
+  if (still || best) spec.quality = {};  // stills and thumbnails: always full quality (one frame is cheap)
   else if (!spec.quality) spec.quality = { aa: true, shadows: 'basic', scale: 0.75 };
   const t0 = Date.now();
   const extra = [];  // one browser per extra worker: tabs in one browser share a single GPU process and don't run in parallel
@@ -69,8 +70,26 @@ export async function render(scenePath, outPath, { scale = 1, audio = null, stil
     return { p, done: new Promise((ok, bad) => p.on('close', c => c === 0 ? ok() : bad(new Error('ffmpeg exit ' + c)))) };
   };
   try {
+    if (best) {  // thumbnail finder (no AI): the moments where the monster's face is big, facing us, near the middle and lit
+      const page = await openPage(), end = (spec.overlay?.choice?.t0 ?? spec.overlay?.endCard?.t0 ?? spec.duration) - 0.3, c = [];
+      for (let t = 1; t < end; t += 0.25) {
+        const r = await page.evaluate(t => window.HF.probe(t), t);
+        if (!r || r.flash < -0.2 || r.flash > 0.3 || r.face < 0.4) continue;
+        const k = (v, a, b) => Math.min(b, Math.max(a, v));
+        c.push({ t: Math.round(t * 100) / 100, s: k(1.8 / r.d, 0, 1) * r.face ** 2 * (1 - Math.abs(r.x) / 0.85) * (1 - Math.abs(r.y - 0.25) / 0.7) * (1 + r.red) });
+      }
+      c.sort((a, b) => b.s - a.s);
+      const top = []; for (const x of c) if (top.every(y => Math.abs(y.t - x.t) > 2.5) && top.length < 6) top.push(x);
+      for (const x of top) { await page.evaluate(t => window.HF.frame(t, 'clean'), x.t); const b = await page.evaluate(() => window.HF.frameInfo()); x.s *= Math.min(1, Math.max(0.3, b / 0.16)); x.b = Math.round(b * 100) / 100; }
+      top.sort((a, b) => b.s - a.s);
+      return { best: top };
+    }
     if (still) {  // a single frame; with still.thumb = {text, badge} it is a thumbnail
       const page = await openPage();
+      if (still.thumb && spec.engine === 'pov') {   // POV thumbnail: find the face at this moment and zoom on it (further away = more zoom)
+        const f = await page.evaluate(t => window.HF.probe(t), still.t);
+        if (f) Object.assign(still.thumb, { focus: { x: f.x, y: f.y }, zoom: Math.min(3, Math.max(1.2, f.d / 2.8)) });
+      }
       const b64 = await page.evaluate((t, th) => { if (th) window.HF.setThumb(th); return window.HF.frame(t, th ? 'thumb' : undefined); }, still.t, still.thumb || null);
       writeFileSync(still.out, Buffer.from(b64, 'base64'));
       return { still: still.out };
@@ -119,11 +138,11 @@ export async function render(scenePath, outPath, { scale = 1, audio = null, stil
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [scene, out, ...rest] = process.argv.slice(2);
   const opt = (n) => { const i = rest.indexOf(n); return i >= 0 ? rest[i + 1] : null; };
-  const st = rest.indexOf('--still'), th = rest.indexOf('--thumb');  // --thumb <t> <out.jpg> <text> [badge]
+  const bst = rest.includes('--best'), st = rest.indexOf('--still'), th = rest.indexOf('--thumb');  // --thumb <t> <out.jpg> <text> [badge]
   render(scene, out, {
-    scale: Number(opt('--scale') || 1),
-    audio: opt('--audio'),
+    scale: opt('--scale') ? Number(opt('--scale')) : undefined,
+    audio: opt('--audio'), best: bst,
     still: st >= 0 ? { t: Number(rest[st + 1]), out: rest[st + 2] }
-      : th >= 0 ? { t: Number(rest[th + 1]), out: rest[th + 2], thumb: { text: rest[th + 3], badge: rest[th + 4] } } : null,
-  }).catch(e => { console.error(e.message); process.exit(1); });
+      : th >= 0 ? { t: Number(rest[th + 1]), out: rest[th + 2], thumb: { text: rest[th + 3], badge: rest[th + 4], style: opt('--style') || 'mono', ep: opt('--ep') } } : null,
+  }).then(r => { if (r?.best) console.log('BEST ' + JSON.stringify(r.best)); }).catch(e => { console.error(e.message); process.exit(1); });
 }

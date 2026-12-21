@@ -12,6 +12,7 @@ Footfalls are computed here from the walk path and passed to both the picture (h
 so every step you hear is a step you see.
 """
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -67,6 +68,13 @@ def footfalls(walk, duration, dt=1 / 240):
     return steps
 
 
+def best_frames(scene):
+    """Moments (seconds, best first) where the monster's face is big, facing us, near the middle and lit: free, no AI. [] if it never shows."""
+    r = subprocess.run(["node", str(ROOT / "render/render.js"), str(scene), "x", "--best"], capture_output=True, text=True)
+    m = re.search(r"^BEST (.*)$", r.stdout, re.M)
+    return [c["t"] for c in json.loads(m[1])] if m else []
+
+
 def build(ep_path, out_mp4, scale=1.0, still=None):
     ep = json.loads(Path(ep_path).read_text(encoding="utf-8"))
     out = Path(out_mp4); work = out.with_suffix(""); work.mkdir(parents=True, exist_ok=True)
@@ -120,7 +128,10 @@ def build(ep_path, out_mp4, scale=1.0, still=None):
     subprocess.run(["node", str(ROOT / "render/render.js"), str(work / "scene.pov.json"), str(out), "--audio", str(mix), "--scale", str(scale)], check=True)
     j = spec.get("jolts") or [2.0]  # thumbnails: the first scare's face, and the last scare a moment later
     thumbs = [round(min(j[0] + 0.8, end), 2), round(min(j[-1] + 2.5, end), 2)]
-    return {"video": str(out), "seconds": duration, "lines": len(lines), "work": str(work), "thumbs": thumbs}
+    best = best_frames(work / "scene.pov.json")  # the monster's best close-up beats the scare-time guess above
+    if best:
+        thumbs = (best + thumbs)[:2]
+    return {"video": str(out), "seconds": duration, "lines": len(lines), "work": str(work), "thumbs": thumbs, "cover": thumbs[0]}
 
 
 if __name__ == "__main__":
