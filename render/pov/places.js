@@ -139,6 +139,15 @@ function car(o = {}) {
     for (let i = 1; i < keys.length; i++) if (t < keys[i][0]) { const a = keys[i - 1], b = keys[i]; let k = (t - a[0]) / (b[0] - a[0]); k = k * k * (3 - 2 * k); return a.slice(1).map((v, j) => v + (b[j + 1] - v) * k); }
     return keys[keys.length - 1].slice(1); };
   const rear = new THREE.PointLight('#ffd9b8', 0, 3.2, 1.3); rear.position.set(-0.4, 1.35, 0.5); g.add(rear);   // lights faces while the camera sits behind the seats
+  if (o.lights) for (const [col, power, dist, x, y, z] of o.lights) { const l = new THREE.PointLight(col, power, dist, 1.3); l.position.set(x, y, z); g.add(l); }   // extra lights for cover art
+  if (o.cover) { const [cx, cy, cz] = o.cover, w = new THREE.Group(); w.position.set(cx, cy, cz); w.rotation.set(0, Math.PI / 2, 0.06); g.add(w);   // cover art: a big walkie held in both fists
+    const part = (m, x, y, z) => { m.position.set(x, y, z); w.add(m); return m; };
+    part(rbox(0.13, 0.25, 0.055, '#2e3038', 0.022, { outline: 0.005 }), 0, 0, 0);
+    part(new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.06, 0.012), new THREE.MeshBasicMaterial({ color: '#a8ffd0' })), 0, 0.05, 0.028);
+    part(mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.14, 12), '#14151a', { outline: 0.003 }), 0.038, 0.19, 0);
+    part(mesh(new THREE.SphereGeometry(0.012, 12, 8), '#ff4a3a', { outline: 0, emissive: '#ff4a3a' }), -0.04, 0.11, 0.03);
+    for (const [dx, dy] of [[-0.062, -0.045], [0.062, -0.08]]) { part(mesh(new THREE.SphereGeometry(0.047, 24, 16), '#e9c19c', { outline: 0.004 }), dx, dy, 0.018);
+      for (let i = 0; i < 3; i++) { const f = part(mesh(new THREE.CapsuleGeometry(0.014, 0.05, 6, 10), '#e9c19c', { outline: 0.003 }), dx * 0.35, dy + 0.028 - i * 0.029, 0.045); f.rotation.z = Math.PI / 2; } } }
   const place = (t) => {
     lapse(t);
     if (o.rear) rear.intensity = 0.8 * Math.max(0, Math.min(1, (o.rear - t) / 0.8));
