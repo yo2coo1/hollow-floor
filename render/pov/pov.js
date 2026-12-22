@@ -270,6 +270,15 @@ export function buildPov(spec, aspect) {
 
   const cam = new THREE.PerspectiveCamera(spec.fov ?? 100, aspect, 0.03, 60); scene.add(cam);
   const A = arms(spec.sleeve, spec.handSkin); cam.add(A.right); cam.add(A.left);
+  if (spec.prop === 'walkie') {   // your fist holds a walkie-talkie instead of the flashlight
+    for (const k of A.torch.children) k.visible = false;
+    const w = new THREE.Group(); A.right.add(w); w.position.set(-0.004, 0.055, -0.06); w.rotation.set(-0.15, 0.25, 0.08);
+    const b = rbox(0.072, 0.15, 0.038, '#2e3038', 0.012, { outline: 0.003 }); w.add(b);
+    const scr = rbox(0.05, 0.034, 0.008, '#9fe3b4', 0.003, { outline: 0 }); scr.position.set(0, 0.035, 0.02); w.add(scr);
+    for (let k = 0; k < 3; k++) { const sl = rbox(0.046, 0.006, 0.006, '#0d0e12', 0.002, { outline: 0 }); sl.position.set(0, -0.01 - k * 0.014, 0.02); w.add(sl); }
+    const ant = mesh(new THREE.CylinderGeometry(0.007, 0.009, 0.09, 10), '#14151a', { outline: 0.002 }); ant.position.set(0.022, 0.115, 0); w.add(ant);
+    const led = mesh(new THREE.SphereGeometry(0.006, 8, 6), '#ff4a3a', { outline: 0, shadow: false, emissive: '#ff4a3a' }); led.position.set(-0.022, 0.066, 0.02); w.add(led);
+  }
   const beam = new THREE.SpotLight('#fff1cf', spec.beamPower ?? 14, 22, 0.42, 0.5, 0.9);
   beam.castShadow = true; beam.shadow.mapSize.set(1024, 1024); beam.shadow.bias = -0.0005;
   A.torch.add(beam); const tgt = new THREE.Object3D(); tgt.position.set(0, 0, -5); A.torch.add(tgt); beam.target = tgt; beam.position.set(0, 0, -0.17);
@@ -280,6 +289,11 @@ export function buildPov(spec, aspect) {
   for (const [who, c] of Object.entries(spec.cast || {})) {
     const ch = c.kind === 'monster' ? tallOne({ ...(MONSTER_LOOK[spec.set] || MONSTER_LOOK.museum), ...(c.look || {}) }, c.form, c.body) : person(c.look || {}, { dress: c.dress, scale: c.scale ?? 1.36 });
     scene.add(ch.root); C[who] = ch;
+    if (c.bag) {   // a paper grocery bag in his other arm
+      const bag = rbox(0.2, 0.26, 0.14, '#b98a56', 0.015, { outline: 0.004 }); bag.position.set(0.17, 0.27, 0.17); ch.spine.add(bag);
+      const fold = rbox(0.21, 0.035, 0.15, '#96693c', 0.006, { outline: 0.003 }); fold.position.set(0.17, 0.405, 0.17); ch.spine.add(fold);
+      ch.arms[1].shoulder.visible = true;
+    }
     const st = (spec.stage || {})[who] || { at: [0, -5] };
     info[who] = { home: st.at, face: st.face, hide: st.hide, seed: Object.keys(C).length * 3 };
   }
@@ -334,7 +348,8 @@ export function buildPov(spec, aspect) {
       A.left.position.set(-0.08, -0.45 + 0.27 * k + Math.sin(phase) * 0.012, -0.4); A.left.rotation.set(0.35, 0.12, Math.PI * k);
       A.L.fingers.forEach((f, i) => { f.scale.set(1, 1, 1.25); f.rotation.set(Math.PI / 2, 0, (i - 1.5) * 0.22); });
     }
-    beam.intensity = step(spec.beam, t, 1) ? (spec.beamPower ?? 14) : 0; A.lens.visible = beam.intensity > 0; A.cone.visible = beam.intensity > 0; glow.intensity = beam.intensity ? 0.25 : 0;
+    beam.intensity = spec.prop !== 'walkie' && step(spec.beam, t, 1) ? (spec.beamPower ?? 14) : 0;
+    set.update?.(t); A.lens.visible = beam.intensity > 0; A.cone.visible = beam.intensity > 0; glow.intensity = beam.intensity ? 0.25 : 0;
 
     // ---- the lamps: the story's power level, and one sconce that never quite stops stuttering
     const power = glide(spec.lamps, t, 1, 0.25);
@@ -357,7 +372,7 @@ export function buildPov(spec, aspect) {
         p = [q[0] + Math.sin(ry) * 0.35 - Math.cos(ry) * 0.55, q[1] + Math.cos(ry) * 0.35 + Math.sin(ry) * 0.55]; moving = posAt(grab.by, t).moving;
         if (moving) moving = { ...moving, facing: 'cam' };
       }
-      c.root.position.set(p[0], 0, p[1]);
+      c.root.position.set(p[0], (spec.stage || {})[who]?.y ?? 0, p[1]);
       const toCam = Math.atan2(camPos.x - p[0], camPos.z - p[1]);
       let ry = i.face ?? toCam;
       if (moving && !moving.facing) ry = Math.atan2(moving.to[0] - p[0], moving.to[1] - p[1]) || ry;
@@ -374,6 +389,12 @@ export function buildPov(spec, aspect) {
       }
       const fear = c === C.monster ? 0 : (spec.fear?.[who] ?? 0.8);
       act(c, t, { look: camPos.clone(), talk, fear, blinkSeed: i.seed, walkPhase: moving && !moving.jumps ? t * (moving.run ? 14 : 8) : null });
+      const lean = kf(spec.lean?.[who], t, null); if (lean) { c.spine.rotation.x = lean[0]; c.neck.rotation.x = -lean[0] * 0.6; }
+      if (spec.cast[who].bag) { const b = c.arms[1]; b.shoulder.rotation.x = -0.45; b.elbow.rotation.x = -1.5; }
+      const taps = spec.taps?.[who];   // knuckles on the glass: the arm comes up, then a short jab on each tap time
+      if (taps) { const a = c.arms[0], up = smooth((t - taps[0] + 0.35) / 0.3) * (1 - smooth((t - taps[taps.length - 1] - 0.35) / 0.4));
+        let jab = 0; for (const x of taps) { const d = t - x; if (d > -0.08 && d < 0.1) jab = 1 - Math.abs(d) / 0.1; }
+        a.shoulder.rotation.x += (-1.15 - jab * 0.12) * up; a.elbow.rotation.x += (-1.5 + jab * 0.5) * up; }
       if (who in (spec.reach || {}) && t >= spec.reach[who]) { const a = c.arms[0]; a.shoulder.rotation.x = -1.3; a.elbow.rotation.x = -0.2; }
       if (spec.cast[who].kind === 'monster') {   // fixed grin, stiff jerky stride
         c.mouth.scale.set(1.6, 0.15 + talk * 0.7, 0.5);

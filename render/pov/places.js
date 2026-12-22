@@ -55,7 +55,62 @@ const doorWithPlate = (g, x, z, s, color, label) => {
   if (label) { const p = texPlane(0.26, 0.12, canvasTex(128, 60, (c, w, h) => { c.fillStyle = '#c9a34a'; c.fillRect(0, 0, w, h); c.fillStyle = '#1a1410'; c.font = "40px 'HF Brand'"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(label, w / 2, h / 2 + 2); })); p.position.set(x - s * 0.09, 1.65, z); p.rotation.y = -s * Math.PI / 2; g.add(p); }
 };
 
+
+// You are in the back seat of a parked car at a gas station on a rainy night (not a long hall like the others).
+// Car axis: -z is the front of the car. Your left window is at x = -0.75; the pumps and the shop are beyond it.
+function car() {
+  const g = new THREE.Group(), outside = new THREE.Group(); g.add(outside);
+  const box = (w, h, d, c, x, y, z, o = 0.004, parent = g) => { const m = rbox(w, h, d, c, Math.min(w, h, d) * 0.25, { outline: o }); m.position.set(x, y, z); parent.add(m); return m; };
+  const BODY = '#232a3c', TRIM = '#39435e', SEAT = '#4a3b52';
+  // both sides: door panel, sill, arm rest, pillars, roof rail
+  for (const s of [-1, 1]) {
+    box(0.09, 0.98, 2.6, BODY, s * 0.78, 0.49, 0);
+    box(0.12, 0.05, 2.6, TRIM, s * 0.76, 0.99, 0);
+    box(0.1, 0.08, 0.7, TRIM, s * 0.68, 0.72, -0.05);
+    box(0.1, 0.72, 0.12, BODY, s * 0.78, 1.35, -0.72);    // middle pillar, ahead of your window
+    box(0.1, 0.72, 0.2, BODY, s * 0.78, 1.35, 0.78);      // rear pillar
+    box(0.14, 0.12, 2.6, BODY, s * 0.76, 1.74, 0);
+  }
+  const knob = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.07, 12), '#d7dbe6'); knob.position.set(-0.73, 1.05, -0.5); g.add(knob);
+  const handle = box(0.03, 0.035, 0.16, '#aeb6c8', -0.715, 0.86, -0.42);
+  box(1.6, 0.06, 2.7, '#3a4364', 0, 1.82, 0, 0);                      // roof
+  box(1.6, 0.1, 2.7, '#171a26', 0, -0.05, 0, 0);                      // floor
+  box(1.6, 0.9, 0.2, SEAT, 0, 0.55, 0.95); box(1.5, 0.24, 0.6, SEAT, 0, 0.3, 0.55);   // your bench
+  for (const x of [-0.4, 0.4]) { box(0.58, 0.9, 0.2, SEAT, x, 0.75, -0.95); box(0.3, 0.24, 0.14, SEAT, x, 1.33, -0.97); }   // front seats + headrests
+  box(1.6, 0.4, 0.4, '#1f2536', 0, 0.85, -1.75);                      // dashboard
+  // glass: barely-there panes, with drops and runs on yours
+  const drops = canvasTex(512, 320, (c, w, h) => { let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    c.fillStyle = 'rgba(150,180,230,0.07)'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) { const x = rnd() * w, y = rnd() * h, s = 0.6 + rnd() * 1.9; c.fillStyle = 'rgba(210,228,255,0.5)'; c.beginPath(); c.ellipse(x, y, s * 0.8, s, 0, 0, 7); c.fill();
+      if (i % 11 === 0) { c.strokeStyle = 'rgba(205,224,255,0.28)'; c.lineWidth = s * 0.9; c.beginPath(); c.moveTo(x, y - 24 - rnd() * 40); c.lineTo(x, y); c.stroke(); } } });
+  for (const s of [-1, 1]) { const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.74), new THREE.MeshBasicMaterial({ map: drops, transparent: true, depthWrite: false }));
+    gl.rotation.y = -s * Math.PI / 2; gl.position.set(s * 0.775, 1.37, 0.03); g.add(gl); }
+  // ---- outside (left): wet ground, canopy with strip lights, two pumps, the lit shop
+  const ground = mesh(new THREE.BoxGeometry(30, 0.1, 30), '#1a2031', { outline: 0 }); ground.position.set(-15.9, -0.35, 0); outside.add(ground);
+  for (const [x, z, l] of [[-3.2, -1.4, 2.4], [-5.5, 1.6, 1.8], [-8, -0.5, 3]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(l * 0.5, 0.12), new THREE.MeshBasicMaterial({ color: '#8fb4e8', transparent: true, opacity: 0.3 })); p.rotation.x = -Math.PI / 2; p.position.set(x, -0.29, z); outside.add(p); }
+  box(5, 0.25, 8, '#8e2f36', -5.2, 3.1, 0, 0.01, outside);
+  for (const z of [-1.8, 1.8]) { const lp = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.04, 0.3), new THREE.MeshBasicMaterial({ color: '#eaf4ff' })); lp.position.set(-4.8, 2.96, z); outside.add(lp);
+    const l = new THREE.PointLight('#cfe2ff', 9, 9, 1.3); l.position.set(-3.6, 2.7, z); outside.add(l);
+    box(0.16, 3.4, 0.16, '#c9cdd8', -5.4, 1.35, z * 1.7, 0.006, outside); }
+  for (const z of [-1.3, 1.5]) { box(0.45, 1.5, 0.7, '#c4383f', -3.6, 0.4, z, 0.008, outside); box(0.47, 0.34, 0.52, '#e9eef7', -3.6, 0.85, z, 0.004, outside);
+    const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.16), new THREE.MeshBasicMaterial({ color: '#123048' })); sc.rotation.y = Math.PI / 2; sc.position.set(-3.36, 0.86, z); outside.add(sc); }
+  box(1.5, 3.0, 9, '#394260', -10.6, 1.2, 0, 0.012, outside);
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.7), new THREE.MeshBasicMaterial({ color: '#ffd489' })); win.rotation.y = Math.PI / 2; win.position.set(-9.83, 1.15, -0.6); outside.add(win);
+  for (let z = -3.3; z < 2.2; z += 1.08) box(0.06, 1.75, 0.07, '#2a2f45', -9.8, 1.15, z, 0, outside);
+  const sign = texPlane(2.6, 0.55, canvasTex(512, 108, (c, w, h) => { c.fillStyle = '#10182e'; c.fillRect(0, 0, w, h); c.fillStyle = '#ff6b5e'; c.font = "66px 'HF Brand'"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GAS · 24H', w / 2, h / 2 + 4); }), { emissive: 0.9 });
+  sign.rotation.y = Math.PI / 2; sign.position.set(-9.8, 2.4, -0.6); outside.add(sign);
+  // rain: short bright streaks outside the glass, falling (positions come from t, so renders are repeatable)
+  const N = 420, pos = new Float32Array(N * 6), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const rain = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: '#a9c6f5', transparent: true, opacity: 0.5 })); rain.frustumCulled = false; outside.add(rain);
+  const update = (t) => { for (let i = 0; i < N; i++) { const x = -1.0 - ((i * 0.618) % 1) * 5.5, z = ((i * 0.377) % 1) * 9 - 4.5, y = 3 - ((t * 5 + i * 0.137 * 3.3) % 3.3);
+    pos.set([x, y, z, x, y - 0.16, z + 0.012], i * 6); } geo.attributes.position.needsUpdate = true; };
+  const dome = new THREE.PointLight('#ffcf9a', 0.5, 2.2, 1.6); dome.position.set(0.25, 1.65, -0.35); g.add(dome);
+  const fill = new THREE.PointLight('#8ea6e8', 1.3, 2.6, 1.4); fill.position.set(0.1, 1.0, -0.2); g.add(fill);   // the door and seats read instead of going black
+  return { group: g, lamps: [], shades: [], spots: [], bg: '#0a1024', fog: ['#10193a', 9, 30], update };
+}
+
 export const PLACES = {
+  car,
   // a long hospital ward corridor: pale green walls, gurneys and curtains along the sides, a nurses' sign at the end
   hospital: (o = {}) => shell({ ...o, wall: '#9fc2b3', lower: '#d8dccf', ceil: '#e6e8e0', floorTex: checker('#cfd3c6', '#b9beb0'), sign: 'WARD C', signBg: '#1f3d36', signFg: '#e8f0ea',
     door: '#6f8f86', lampOn: '#f4f7ee', lampGlow: '#e8f2ff', prop: (g, x, z, s, i) => {
