@@ -34,7 +34,8 @@ function captions(ctx, lines, colors, t, W, H) {
 function button(ctx, x, y, w, h, fill, text, size) {
   ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, h * 0.22); ctx.fillStyle = fill; ctx.fill();
   ctx.lineWidth = size * 0.12; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.stroke();
-  ctx.font = `${size}px ${FONT}`; ctx.fillStyle = '#ffffff'; ctx.fillText(text, x, y + 1);
+  ctx.font = `${size}px ${FONT}`; const tw = ctx.measureText(text).width; if (tw > w * 0.92) ctx.font = `${Math.floor(size * w * 0.92 / tw)}px ${FONT}`;   // long options shrink to fit
+  ctx.fillStyle = '#ffffff'; ctx.fillText(text, x, y + 1);
 }
 
 function choiceCard(ctx, ch, t, W, H) {
@@ -52,11 +53,11 @@ function choiceCard(ctx, ch, t, W, H) {
     rows.forEach((r, i) => { ctx.strokeText(r, W / 2, qy + i * qs * 1.3); ctx.fillStyle = '#e8e8f0'; ctx.fillText(r, W / 2, qy + i * qs * 1.3); });
     qy += rows.length * qs * 1.3;
   }
-  const bs = Math.round(W * 0.045), bw = W * 0.66, bh = bs * 2.1, by = qy + bh * 0.9;
+  const bs = Math.round(W * 0.045), bw = W * 0.86, bh = bs * 2.1, by = qy + bh * 0.9;
   button(ctx, W / 2, by, bw, bh, '#d8262f', ch.a, bs);
   button(ctx, W / 2, by + bh * 1.35, bw, bh, '#2756d8', ch.b, bs);
   const sm = Math.round(W * 0.034); ctx.font = `${sm}px ${FONT}`; ctx.fillStyle = '#ffd34d';
-  ctx.fillText(`PART ${ch.next || 2}  ·  FOLLOW`, W / 2, by + bh * 2.55);
+  ctx.fillText(ch.tag || `PART ${ch.next || 2}  ·  FOLLOW`, W / 2, by + bh * 2.55);
   ctx.restore();
 }
 

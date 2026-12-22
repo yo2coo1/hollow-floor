@@ -272,12 +272,12 @@ export function buildPov(spec, aspect) {
   const A = arms(spec.sleeve, spec.handSkin); cam.add(A.right); cam.add(A.left);
   if (spec.prop === 'walkie') {   // your fist holds a walkie-talkie instead of the flashlight
     for (const k of A.torch.children) k.visible = false;
-    const w = new THREE.Group(); A.right.add(w); w.position.set(-0.004, 0.055, -0.06); w.rotation.set(-0.15, 0.25, 0.08);
+    const w = new THREE.Group(); A.right.add(w); A.walkie = w; w.position.set(-0.004, 0.055, -0.06); w.rotation.set(-0.15, 0.25, 0.08);
     const b = rbox(0.072, 0.15, 0.038, '#2e3038', 0.012, { outline: 0.003 }); w.add(b);
     const scr = rbox(0.05, 0.034, 0.008, '#9fe3b4', 0.003, { outline: 0 }); scr.position.set(0, 0.035, 0.02); w.add(scr);
     for (let k = 0; k < 3; k++) { const sl = rbox(0.046, 0.006, 0.006, '#0d0e12', 0.002, { outline: 0 }); sl.position.set(0, -0.01 - k * 0.014, 0.02); w.add(sl); }
     const ant = mesh(new THREE.CylinderGeometry(0.007, 0.009, 0.09, 10), '#14151a', { outline: 0.002 }); ant.position.set(0.022, 0.115, 0); w.add(ant);
-    const led = mesh(new THREE.SphereGeometry(0.006, 8, 6), '#ff4a3a', { outline: 0, shadow: false, emissive: '#ff4a3a' }); led.position.set(-0.022, 0.066, 0.02); w.add(led);
+    const led = mesh(new THREE.SphereGeometry(0.006, 8, 6), '#ff4a3a', { outline: 0, shadow: false, emissive: '#ff4a3a' }); led.position.set(-0.022, 0.066, 0.02); w.add(led); A.led = led;
   }
   const beam = new THREE.SpotLight('#fff1cf', spec.beamPower ?? 14, 22, 0.42, 0.5, 0.9);
   beam.castShadow = true; beam.shadow.mapSize.set(1024, 1024); beam.shadow.bias = -0.0005;
@@ -289,6 +289,16 @@ export function buildPov(spec, aspect) {
   for (const [who, c] of Object.entries(spec.cast || {})) {
     const ch = c.kind === 'monster' ? tallOne({ ...(MONSTER_LOOK[spec.set] || MONSTER_LOOK.museum), ...(c.look || {}) }, c.form, c.body) : person(c.look || {}, { dress: c.dress, scale: c.scale ?? 1.36 });
     scene.add(ch.root); C[who] = ch;
+    if (c.adult) {   // a grown man's face on the toon rig: longer head, small eyes, heavy brows, stubble, broad shoulders
+      ch.headG.scale.set(0.93, 1.1, 0.95); ch.spine.scale.x = 1.14; ch.mouthG.position.z += 0.008;
+      for (const e of ch.eyes) e.socket.scale.multiplyScalar(0.68);
+      for (const b of ch.brows) b.b.scale.multiplyScalar(1.3);
+      const jaw = mesh(new THREE.SphereGeometry(0.1718, 32, 16, 0, Math.PI * 2, Math.PI * 0.69, Math.PI * 0.31), '#b98a70', { outline: 0 }); ch.headG.add(jaw);
+      const sm = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.0085, 8, 32, Math.PI * 0.8), mat('#2a0f10')); sm.rotation.z = Math.PI * 1.1; sm.visible = false;
+      sm.position.copy(ch.mouthG.position); sm.position.y += 0.035; sm.position.z += 0.01; ch.headG.add(sm); ch.smile = sm;
+    }
+    if (c.walkie) { const w = rbox(0.065, 0.13, 0.035, '#2e3038', 0.012, { outline: 0.003 }); w.position.set(0, -0.23, 0.02); ch.arms[0].elbow.add(w);
+      const a = mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.08, 8), '#14151a', { outline: 0.002 }); a.position.set(0.018, 0.095, 0); w.add(a); }
     if (c.bag) {   // a paper grocery bag in his other arm
       const bag = rbox(0.2, 0.26, 0.14, '#b98a56', 0.015, { outline: 0.004 }); bag.position.set(0.17, 0.27, 0.17); ch.spine.add(bag);
       const fold = rbox(0.21, 0.035, 0.15, '#96693c', 0.006, { outline: 0.003 }); fold.position.set(0.17, 0.405, 0.17); ch.spine.add(fold);
@@ -339,6 +349,8 @@ export function buildPov(spec, aspect) {
     A.right.position.set(0.16 + lag(6), -0.2 + lag(7) - bobY * 0.3 + Math.sin(phase) * 0.012 * (stride + run), -0.42);
     A.right.rotation.set(-0.07 + lag(8) * 2 + run * 0.25 * Math.sin(phase), -0.1 + lag(9) * 2, 0.1);
     const lh = step(spec.leftHand, t, 'none');
+    if (A.led) { const talking = (spec.lines || []).some(l => l.who === 'walkie' && t >= l.t0 - 0.12 && t < l.t1 + 0.1);   // the walkie lights up and lifts when it speaks
+      A.led.scale.setScalar(talking ? 1.8 + 0.8 * Math.sin(t * 30) : 1); if (talking) { A.right.position.x -= 0.045; A.right.position.y += 0.035; } }
     A.left.visible = lh !== 'none'; A.her.visible = lh === 'held';
     if (lh === 'held') {   // her hand in yours, low on the left, tugged with each running step
       A.left.position.set(-0.2, -0.27 + Math.sin(phase) * 0.02, -0.46); A.left.rotation.set(0.25 + Math.sin(phase) * 0.06, -0.3, -0.25);
@@ -391,10 +403,26 @@ export function buildPov(spec, aspect) {
       act(c, t, { look: camPos.clone(), talk, fear, blinkSeed: i.seed, walkPhase: moving && !moving.jumps ? t * (moving.run ? 14 : 8) : null });
       const lean = kf(spec.lean?.[who], t, null); if (lean) { c.spine.rotation.x = lean[0]; c.neck.rotation.x = -lean[0] * 0.6; }
       if (spec.cast[who].bag) { const b = c.arms[1]; b.shoulder.rotation.x = -0.45; b.elbow.rotation.x = -1.5; }
-      const taps = spec.taps?.[who];   // knuckles on the glass: the arm comes up, then a short jab on each tap time
-      if (taps) { const a = c.arms[0], up = smooth((t - taps[0] + 0.35) / 0.3) * (1 - smooth((t - taps[taps.length - 1] - 0.35) / 0.4));
-        let jab = 0; for (const x of taps) { const d = t - x; if (d > -0.08 && d < 0.1) jab = 1 - Math.abs(d) / 0.1; }
-        a.shoulder.rotation.x += (-1.15 - jab * 0.12) * up; a.elbow.rotation.x += (-1.5 + jab * 0.5) * up; }
+      if (spec.cast[who].walkie) { c.arms[0].shoulder.rotation.x = -0.45; c.arms[0].elbow.rotation.x = -1.5; }
+      const arm = c.arms[0]; arm.shoulder.rotation.y = 0; arm.shoulder.scale.setScalar(1);
+      const tap = spec.tap?.who === who ? spec.tap : null;   // knuckles on the glass: aimed so the hand is ON the pane on each tap time
+      if (tap) {
+        const T = tap.at, up = smooth((t - T[0] + 0.45) / 0.3) * (1 - smooth((t - T[T.length - 1] - 0.3) / 0.4));
+        if (up > 0) {
+          let pull = 1; for (const x of T) { const d = t - x; pull = Math.min(pull, d >= -0.001 && d < 0.085 ? 0 : d < 0 ? Math.min(1, -d / 0.14) : Math.min(1, (d - 0.085) / 0.12)); }
+          const rest = arm.shoulder.quaternion.clone(); arm.elbow.rotation.x = -0.5 * up + arm.elbow.rotation.x * (1 - up);
+          c.root.updateMatrixWorld(true);
+          const S = arm.shoulder.getWorldPosition(new THREE.Vector3()), H = arm.hand.getWorldPosition(new THREE.Vector3());
+          const P = new THREE.Vector3(tap.point[0] - 0.13 * pull, tap.point[1], tap.point[2]);
+          const q = arm.shoulder.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+          const aim = new THREE.Quaternion().setFromUnitVectors(H.clone().sub(S).applyQuaternion(q).normalize(), P.clone().sub(S).applyQuaternion(q).normalize()).multiply(rest);
+          arm.shoulder.quaternion.copy(rest).slerp(aim, up);
+          arm.shoulder.scale.setScalar(1 + (Math.min(1.45, Math.max(0.75, P.distanceTo(S) / H.distanceTo(S))) - 1) * up);
+          c.root.updateMatrixWorld(true);
+          if (spec.debugTap && T.some(x => Math.abs(t - x) < 0.02)) console.log('tap', t, arm.hand.getWorldPosition(new THREE.Vector3()).toArray().map(v => v.toFixed(3)).join());
+        }
+      }
+      if (c.smile) { const v = kf(spec.smile?.[who], t, [0])[0]; c.smile.visible = v > 0.03 && talk < 0.08; c.mouth.visible = !c.smile.visible; c.smile.scale.set(1.0 + 0.35 * v, 0.2 + 0.75 * v, 1); }
       if (who in (spec.reach || {}) && t >= spec.reach[who]) { const a = c.arms[0]; a.shoulder.rotation.x = -1.3; a.elbow.rotation.x = -0.2; }
       if (spec.cast[who].kind === 'monster') {   // fixed grin, stiff jerky stride
         c.mouth.scale.set(1.6, 0.15 + talk * 0.7, 0.5);

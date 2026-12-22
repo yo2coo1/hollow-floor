@@ -2,7 +2,7 @@
 // the way out (double doors) behind you at z = 3, a dark doorway at the far end, lamps along it, props on both sides.
 // Each returns { group, lamps, shades, spots: [], bg, fog } like museum() in pov.js. Keep these cheap: the cloud renders on CPU.
 import * as THREE from 'three';
-import { mesh, rbox, canvasTex, texPlane } from '/render/toon/toon.js';
+import { mesh, rbox, canvasTex, texPlane, shade } from '/render/toon/toon.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 
@@ -58,7 +58,7 @@ const doorWithPlate = (g, x, z, s, color, label) => {
 
 // You are in the back seat of a parked car at a gas station on a rainy night (not a long hall like the others).
 // Car axis: -z is the front of the car. Your left window is at x = -0.75; the pumps and the shop are beyond it.
-function car() {
+function car(o = {}) {
   const g = new THREE.Group(), outside = new THREE.Group(); g.add(outside);
   const box = (w, h, d, c, x, y, z, o = 0.004, parent = g) => { const m = rbox(w, h, d, c, Math.min(w, h, d) * 0.25, { outline: o }); m.position.set(x, y, z); parent.add(m); return m; };
   const BODY = '#232a3c', TRIM = '#39435e', SEAT = '#4a3b52';
@@ -102,7 +102,31 @@ function car() {
   // rain: short bright streaks outside the glass, falling (positions come from t, so renders are repeatable)
   const N = 420, pos = new Float32Array(N * 6), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const rain = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: '#a9c6f5', transparent: true, opacity: 0.5 })); rain.frustumCulled = false; outside.add(rain);
-  const update = (t) => { for (let i = 0; i < N; i++) { const x = -1.0 - ((i * 0.618) % 1) * 5.5, z = ((i * 0.377) % 1) * 9 - 4.5, y = 3 - ((t * 5 + i * 0.137 * 3.3) % 3.3);
+  box(0.08, 2.1, 1.0, '#ffe7b0', -9.79, 0.7, 2.7, 0.006, outside);   // the shop door
+  // the dark shape by the pump: slides out from behind it, never pops in. keys [[t, x, z, visible]]
+  const sh = o.shadow ? shade({ height: 1.75 }) : null; if (sh) outside.add(sh);
+  // your other hand, reaching for the door's lock knob. keys [[t, 0..1]]
+  const hand = new THREE.Group(); g.add(hand);
+  const arm = mesh(new THREE.CylinderGeometry(0.04, 0.078, 1, 18), o.sleeve ?? '#c2497a', { outline: 0.0035 }); hand.add(arm);
+  const palm = mesh(new THREE.SphereGeometry(0.037, 20, 14), '#e9c19c', { outline: 0.003 }); hand.add(palm);
+  const fingers = [-0.02, 0, 0.02].map(dz => { const f = mesh(new THREE.CapsuleGeometry(0.0095, 0.04, 6, 10), '#e9c19c', { outline: 0.002 }); f.rotation.z = Math.PI / 2; hand.add(f); return [f, dz]; });
+  const cuff = mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.04, 18), '#1d2747', { outline: 0.003 }); hand.add(cuff);
+  // knuckles on your window: a small ring on the glass on the very frames he touches it. opts.ripple = { at: [t], point: [y, z] }
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.075, 0.09, 32), new THREE.MeshBasicMaterial({ color: '#e8f2ff', transparent: true, depthWrite: false })); ring.rotation.y = Math.PI / 2; g.add(ring);
+  const from = V(-0.02, 0.2, 0.0), to = V(-0.655, 1.045, -0.49);
+  const key = (keys, t) => { if (!keys?.length) return null; if (t <= keys[0][0]) return keys[0].slice(1);
+    for (let i = 1; i < keys.length; i++) if (t < keys[i][0]) { const a = keys[i - 1], b = keys[i]; let k = (t - a[0]) / (b[0] - a[0]); k = k * k * (3 - 2 * k); return a.slice(1).map((v, j) => v + (b[j + 1] - v) * k); }
+    return keys[keys.length - 1].slice(1); };
+  const place = (t) => {
+    if (sh) { const [x, z, v] = key(o.shadow, t); sh.visible = v > 0.5; sh.position.set(x, -0.3, z); }
+    const rp = o.ripple, at = rp?.at.find(x => t >= x - 0.001 && t < x + 0.2); ring.visible = at !== undefined;
+    if (ring.visible) { const a = Math.max(0, t - at) / 0.2; ring.position.set(-0.772, rp.point[0], rp.point[1]); ring.scale.setScalar(0.7 + a * 0.9); ring.material.opacity = 0.9 * (1 - a); }
+    const k = key(o.hand, t)?.[0] ?? 0; hand.visible = k > 0.02;
+    const h = from.clone().lerp(to, k), d = h.clone().sub(from), len = d.length() || 0.01;
+    arm.position.copy(from).addScaledVector(d, 0.5); arm.scale.y = len; arm.quaternion.setFromUnitVectors(V(0, 1, 0), d.clone().normalize());
+    cuff.position.copy(h).addScaledVector(d, -0.04 / len); cuff.quaternion.copy(arm.quaternion); palm.position.copy(h); for (const [f, dz] of fingers) f.position.set(h.x - 0.035, h.y + 0.008, h.z + dz);
+  };
+  const update = (t) => { place(t); for (let i = 0; i < N; i++) { const x = -1.0 - ((i * 0.618) % 1) * 5.5, z = ((i * 0.377) % 1) * 9 - 4.5, y = 3 - ((t * 5 + i * 0.137 * 3.3) % 3.3);
     pos.set([x, y, z, x, y - 0.16, z + 0.012], i * 6); } geo.attributes.position.needsUpdate = true; };
   const dome = new THREE.PointLight('#ffcf9a', 0.5, 2.2, 1.6); dome.position.set(0.25, 1.65, -0.35); g.add(dome);
   const fill = new THREE.PointLight('#8ea6e8', 1.3, 2.6, 1.4); fill.position.set(0.1, 1.0, -0.2); g.add(fill);   // the door and seats read instead of going black
