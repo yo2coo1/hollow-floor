@@ -6,7 +6,7 @@ const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 
 function clock(ctx, keys, t, W, H) {
   let cur = null; for (const k of keys || []) if (t >= k[0]) cur = k; if (!cur) return;
-  const sz = Math.round(W * 0.028); ctx.save(); ctx.font = `${sz}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  const sz = Math.round(W * 0.028 * (cur[3] || 1)); ctx.save(); ctx.font = `${sz}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   const text = `${cur[1]} · ${cur[2]}`, y = H * 0.03;
   ctx.lineJoin = 'round'; ctx.lineWidth = sz * 0.3; ctx.strokeStyle = 'rgba(8,8,14,0.8)'; ctx.strokeText(text, W / 2, y);
   ctx.fillStyle = '#ffffff'; ctx.fillText(text, W / 2, y); ctx.restore();

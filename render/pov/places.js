@@ -2,7 +2,7 @@
 // the way out (double doors) behind you at z = 3, a dark doorway at the far end, lamps along it, props on both sides.
 // Each returns { group, lamps, shades, spots: [], bg, fog } like museum() in pov.js. Keep these cheap: the cloud renders on CPU.
 import * as THREE from 'three';
-import { mesh, rbox, canvasTex, texPlane, shade } from '/render/toon/toon.js';
+import { mesh, rbox, canvasTex, texPlane } from '/render/toon/toon.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 
@@ -95,10 +95,25 @@ function car(o = {}) {
   for (const [x, z] of [[-4.8, -3.6], [-4.8, 3.4]]) { box(0.14, 4, 0.14, '#c9cdd8', x, 1.7, z, 0.006, outside); glow(0.7, 0.12, 0.3, '#eaf4ff', x + 0.25, 3.7, z);
     const l = new THREE.PointLight('#cfe2ff', 14, 11, 1.3); l.position.set(x + 1, 3.1, z * 0.6); outside.add(l); }
   for (const z of [-7.5, -4.8, -2.1, 2.1, 4.8, 7.5]) glow(3, 0.01, 0.08, '#8d9cc4', -5.2, -0.29, z);
-  const parked = (x, z, c, h = 0.55) => { box(2.6, h, 1.15, c, x, h / 2 - 0.05, z, 0.008, outside); box(1.5, 0.45, 1.05, c, x - 0.15, h + 0.15, z, 0.008, outside);
-    glow(1.1, 0.24, 1.07, '#27406a', x - 0.15, h + 0.17, z); for (const dx of [-0.85, 0.85]) for (const dz of [-0.55, 0.55]) box(0.5, 0.46, 0.18, '#101218', x + dx, -0.07, z + dz, 0.004, outside);
-    for (const dz of [-0.38, 0.38]) glow(0.04, 0.1, 0.18, '#ff5a4a', x + 1.31, h * 0.6, z + dz); };
-  parked(-5.3, -2.3, '#1f6f6a', 1.15); parked(-5.4, 3.6, '#8b3a52'); parked(-5.2, -6.2, '#3f5a9a'); parked(-5.3, 6.3, '#6b6f7c');
+  const parked = (x, z, c, h = 0.55) => { const car = new THREE.Group(); car.position.set(x, 0, z); outside.add(car);
+    const lit = (w, hh, d, col, px, y, pz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), new THREE.MeshBasicMaterial({ color: col })); m.position.set(px, y, pz); car.add(m); };
+    box(2.6, h, 1.15, c, 0, h / 2 - 0.05, 0, 0.008, car); box(1.5, 0.45, 1.05, c, -0.15, h + 0.15, 0, 0.008, car); lit(1.1, 0.24, 1.07, '#27406a', -0.15, h + 0.17, 0);
+    for (const dx of [-0.85, 0.85]) for (const dz of [-0.55, 0.55]) box(0.5, 0.46, 0.18, '#101218', dx, -0.07, dz, 0.004, car);
+    for (const dz of [-0.38, 0.38]) lit(0.04, 0.1, 0.18, '#ff5a4a', 1.31, h * 0.6, dz); return car; };
+  parked(-5.3, -2.3, '#1f6f6a', 1.15); const pink = parked(-5.4, 3.6, '#8b3a52'), blue = parked(-5.2, -6.2, '#3f5a9a'); parked(-5.3, 6.3, '#6b6f7c');
+  const late = parked(-5.3, -3.9, '#c9a23a'); late.visible = false;
+  // a car driving past with its headlights on, only during the time lapse
+  const passer = parked(-7.4, 0, '#8a8f9e'); passer.rotation.y = Math.PI / 2; passer.visible = false;
+  const beam = new THREE.PointLight('#fff2c8', 0, 6, 1.2); beam.position.set(0, 0.5, 0); passer.add(beam);
+  for (const dz of [-0.38, 0.38]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.24), new THREE.MeshBasicMaterial({ color: '#fff6d8' })); m.position.set(-1.33, 0.35, dz); passer.add(m); }
+  // opts.lapse = [t0, t1]: cars leave and arrive much faster than life
+  const lapse = (t) => { if (!o.lapse) return; const [t0, t1] = o.lapse, k = (t - t0) / (t1 - t0), on = k > 0 && k < 1, clamp = (v) => Math.max(0, Math.min(1, v));
+    pink.position.set(-5.4 + 1.6 * clamp((k - 0.1) * 6), 0, 3.6 + 12 * clamp((k - 0.28) * 4)); pink.visible = pink.position.z < 14;
+    blue.visible = k < 0.55;
+    // a yellow car pulls into the middle of the view, stays a while, then backs out again; the pink bay gets a new one
+    late.visible = on && k > 0.18 && k < 0.92; const inn = clamp((k - 0.18) * 7), out = clamp((k - 0.68) * 5);
+    late.position.set(-6.4, 0, 11 - 10.6 * inn + 12 * out);
+    passer.visible = on; beam.intensity = on ? 7 : 0; if (on) passer.position.set(-7.4, 0, 16 - 32 * ((k * 3) % 1)); };
   for (const z of [1.5, 2.1]) { box(0.55, 0.3, 0.4, '#aeb6c8', -7.6, 0.45, z - 3.9, 0.006, outside); box(0.06, 0.5, 0.06, '#aeb6c8', -7.4, 0.15, z - 3.9, 0.003, outside); }   // carts
   box(1.5, 3.9, 14, '#4a5378', -10.6, 1.65, 0, 0.012, outside);
   box(0.5, 0.18, 14.2, '#2f7d5b', -9.75, 2.2, 0, 0.008, outside);   // the awning
@@ -111,8 +126,6 @@ function car(o = {}) {
   const N = 420, pos = new Float32Array(N * 6), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const rain = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: '#a9c6f5', transparent: true, opacity: 0.5 })); rain.frustumCulled = false; g.add(rain);   // rain stays put while the lot swings past
   box(0.08, 2.1, 1.0, '#ffe7b0', -9.79, 0.7, 2.7, 0.006, outside);   // the shop door
-  // the dark shape by the pump: slides out from behind it, never pops in. keys [[t, x, z, visible]]
-  const sh = o.shadow ? shade({ height: 1.75 }) : null; if (sh) outside.add(sh);
   // your other hand, reaching for the door's lock knob. keys [[t, 0..1]]
   const hand = new THREE.Group(); g.add(hand);
   const arm = mesh(new THREE.CylinderGeometry(0.04, 0.078, 1, 18), o.sleeve ?? '#c2497a', { outline: 0.0035 }); hand.add(arm);
@@ -127,9 +140,9 @@ function car(o = {}) {
     return keys[keys.length - 1].slice(1); };
   const rear = new THREE.PointLight('#ffd9b8', 0, 3.2, 1.3); rear.position.set(-0.4, 1.35, 0.5); g.add(rear);   // lights faces while the camera sits behind the seats
   const place = (t) => {
+    lapse(t);
     if (o.rear) rear.intensity = 0.8 * Math.max(0, Math.min(1, (o.rear - t) / 0.8));
     const dv = key(o.drive, t); if (dv) { outside.rotation.y = dv[0]; outside.position.z = -dv[1]; }   // driving in and swinging into the bay
-    if (sh) { const [x, z, v] = key(o.shadow, t); sh.visible = v > 0.5; sh.position.set(x, -0.3, z); }
     const rp = o.ripple, at = rp?.at.find(x => t >= x - 0.001 && t < x + 0.2); ring.visible = at !== undefined;
     if (ring.visible) { const a = Math.max(0, t - at) / 0.2; ring.position.set(-0.772, rp.point[0], rp.point[1]); ring.scale.setScalar(0.7 + a * 0.9); ring.material.opacity = 0.9 * (1 - a); }
     const k = key(o.hand, t)?.[0] ?? 0; hand.visible = k > 0.02;
@@ -137,7 +150,7 @@ function car(o = {}) {
     arm.position.copy(from).addScaledVector(d, 0.5); arm.scale.y = len; arm.quaternion.setFromUnitVectors(V(0, 1, 0), d.clone().normalize());
     cuff.position.copy(h).addScaledVector(d, -0.04 / len); cuff.quaternion.copy(arm.quaternion); palm.position.copy(h); for (const [f, dz] of fingers) f.position.set(h.x - 0.035, h.y + 0.008, h.z + dz);
   };
-  const update = (t) => { place(t); for (let i = 0; i < N; i++) { const ahead = i % 3 === 0, x = ahead ? ((i * 0.618) % 1) * 6 - 3 : -1.0 - ((i * 0.618) % 1) * 5.5, z = ahead ? -2.1 - ((i * 0.377) % 1) * 5 : ((i * 0.377) % 1) * 9 - 4.5, y = 3 - ((t * 5 + i * 0.137 * 3.3) % 3.3);
+  const update = (t) => { place(t); for (let i = 0; i < N; i++) { const ahead = i % 3 === 0, x = ahead ? ((i * 0.618) % 1) * 6 - 3 : -1.0 - ((i * 0.618) % 1) * 5.5, z = ahead ? -2.1 - ((i * 0.377) % 1) * 5 : ((i * 0.377) % 1) * 9 - 4.5, boost = o.lapse ? 14 * Math.max(0, Math.min(t, o.lapse[1]) - o.lapse[0]) : 0, y = 3 - ((t * 5 + boost + i * 0.137 * 3.3) % 3.3);
     pos.set([x, y, z, x, y - 0.16, z + 0.012], i * 6); } geo.attributes.position.needsUpdate = true; };
   const dome = new THREE.PointLight('#ffcf9a', 0.5, 2.2, 1.6); dome.position.set(0.25, 1.65, -0.35); g.add(dome);
   const fill = new THREE.PointLight('#8ea6e8', 1.3, 2.6, 1.4); fill.position.set(0.1, 1.0, -0.2); g.add(fill);   // the door and seats read instead of going black
