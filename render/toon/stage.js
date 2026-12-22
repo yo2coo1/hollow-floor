@@ -82,7 +82,7 @@ export function buildToon(spec, aspect) {
     for (const h of holds) h.m.visible = t >= h.t0 + 0.15 && t < h.t1 - 0.1;
     for (const who of Object.keys(C)) {
       const c = C[who], { p, walking } = posAt(who, t);
-      c.root.position.set(p[0], 0, p[1]);
+      c.root.position.set(p[0], set.floorY ? set.floorY(p[0], p[1]) : 0, p[1]);  // stairs: stand on the step under you
       let ry = info[who].ry;
       if (walking) ry = Math.atan2(walking.to[0] - info[who].home[0], walking.to[1] - info[who].home[1]);
       else if (ry === null) { const f = spot(info[who].face); ry = Math.atan2(f.x - p[0], f.z - p[1]); }
@@ -107,7 +107,7 @@ export function buildToon(spec, aspect) {
       pos = a.clone().addScaledVector(dir, -0.8 + Math.min(d, 4) * push * 0.3).addScaledVector(right, 0.42).add(new THREE.Vector3(0, 0.12, 0));
       look = b; fov = fov || 64;
     } else {                              // wide / insert / pov: authored cameras that belong to the set
-      const c = set.cams[shot.spot || shot.type] || set.cams.wide;
+      const c = spec.cams?.[shot.spot || shot.type] || set.cams[shot.spot || shot.type] || set.cams.wide;
       const p0 = V(c.pos), l = V(c.look), toward = l.clone().sub(p0).normalize();
       pos = p0.addScaledVector(toward, Math.min(d, 4) * push); look = l; fov = fov || c.fov || 72;
     }
@@ -139,7 +139,7 @@ export function buildToon(spec, aspect) {
   }
 
   function update(t) {
-    placeCast(t);
+    placeCast(t); set.update?.(t);
     const shots = spec.shots?.length ? spec.shots : [{ t: 0, type: 'wide' }];
     let si = 0; shots.forEach((s, i) => { if (s.t <= t) si = i; });
     const shot = shots[si], fr = frameAt(shots, si, t);

@@ -257,4 +257,103 @@ export function hallway({ length = 22, props = [] } = {}) {
     spots: { exit: new THREE.Vector3(0, 1.3, -L), near: new THREE.Vector3(0, 0, -1.5), mid: new THREE.Vector3(0, 0, mid), far: new THREE.Vector3(0, 0, -L + 2.5), props: new THREE.Vector3(0, 0.05, mid), door: new THREE.Vector3(0, 1.3, -L) } };
 }
 
-export const SETS = { classroom, hallway };
+
+// ---------------------------------------------------------------- basement with a staircase (story 1, ghost meter)
+// Basement room x -2.2..2.2, z -0.6..4.6 (level floor); a 1.5 m wide stairwell climbs to -z (12 steps, 0.2 rise, 0.28 run)
+// to a landing at y 2.4 with a wooden door in the back wall (z -4.3). Spots: meter, bottom, top, door. Cameras: wide, run, meter, top, down.
+// opts: { meterAt: [x,y,z], timeline: { meter: [[t, level 0-5]], burst: t, bulb: [[t, 0..1]], glow: 0|1 } }
+const STEP = { n: 12, rise: 0.2, run: 0.28, z0: -0.6 }, LAND_Y = STEP.n * STEP.rise, LAND_Z = STEP.z0 - STEP.n * STEP.run, BZ = -4.3;
+export const basementFloorY = (x, z) => z >= STEP.z0 ? 0 : z <= LAND_Z ? LAND_Y : STEP.rise * (Math.floor((STEP.z0 - z) / STEP.run) + 1);
+
+function blockTex() {
+  return canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#5d6068'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${i % 2 ? 255 : 0},${i % 2 ? 255 : 0},${i % 2 ? 255 : 0},0.04)`; g.fillRect((i * 37) % w, (i * 91) % h, 3, 3); }
+    g.strokeStyle = '#3d3f46'; g.lineWidth = 3;
+    for (let r = 0; r < 4; r++) { const y = r * h / 4; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+      for (let c = 0; c < 2; c++) { const x = (c + (r % 2) * 0.5) * w / 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + h / 4); g.stroke(); } }
+  }, { repeat: [3, 1.5] });
+}
+
+export function basement({ meterAt = [0, 1.05, 0.7], timeline = {} } = {}) {
+  const g = new THREE.Group(), W = 4.4, H = 2.7, SW = 0.75, FZ = 4.6, tl = timeline;
+  const wallMat = new THREE.MeshStandardMaterial({ map: blockTex(), roughness: 0.95 });
+  const plane = (w, h, x, y, z, ry = 0, m = wallMat) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.rotation.y = ry; at(p, x, y, z); p.receiveShadow = true; g.add(p); return p; };
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, FZ - STEP.z0), new THREE.MeshStandardMaterial({ color: '#4a4c53', roughness: 0.9 }));
+  floor.rotation.x = -Math.PI / 2; at(floor, 0, 0, (FZ + STEP.z0) / 2); floor.receiveShadow = true; g.add(floor);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, FZ - STEP.z0), mat('#5a5d68')); ceil.rotation.x = Math.PI / 2; at(ceil, 0, H, (FZ + STEP.z0) / 2); g.add(ceil);
+  plane(FZ - STEP.z0, H, -W / 2, H / 2, (FZ + STEP.z0) / 2, Math.PI / 2); plane(FZ - STEP.z0, H, W / 2, H / 2, (FZ + STEP.z0) / 2, -Math.PI / 2);
+  plane(W, H, 0, H / 2, FZ, Math.PI);
+  // front wall of the basement either side of the stairwell mouth
+  for (const s of [-1, 1]) plane(W / 2 - SW, H, s * (SW + (W / 2 - SW) / 2), H / 2, STEP.z0);
+  // stairwell: two side walls, a sloped ceiling, the stairs and the landing
+  const SL = STEP.z0 - BZ, slope = Math.atan2(H + 0.3 - 0, 0) || 0;
+  for (const s of [-1, 1]) { const w = plane(SL, LAND_Y + H, s * SW, (LAND_Y + H) / 2, (STEP.z0 + BZ) / 2, -s * Math.PI / 2); w.scale.set(1, 1, 1); }
+  const ceilTop = LAND_Y + 2.5, sc = new THREE.Mesh(new THREE.PlaneGeometry(2 * SW, Math.hypot(SL, ceilTop - H)), mat('#34363d'));
+  sc.rotation.x = Math.PI / 2 + Math.atan2(ceilTop - H, SL); at(sc, 0, (H + ceilTop) / 2, (STEP.z0 + BZ) / 2); g.add(sc);
+  for (let i = 0; i < STEP.n; i++) {
+    const y = STEP.rise * (i + 1), z = STEP.z0 - STEP.run * (i + 0.5);
+    g.add(at(rbox(2 * SW, STEP.rise, STEP.run, i % 2 ? '#8a6a45' : '#7a5b3a', 0.012, { outline: 0.004 }), 0, y - STEP.rise / 2, z));
+  }
+  g.add(at(rbox(2 * SW, LAND_Y, -BZ + LAND_Z, '#6d5034', 0.01, { outline: 0.004 }), 0, LAND_Y / 2, (LAND_Z + BZ) / 2));
+  { const bm = new THREE.MeshStandardMaterial({ color: '#4c3a28', roughness: 0.9 }), top = LAND_Y + 2.5;  // the wall at the top, with the doorway cut out
+    for (const sx of [-1, 1]) plane(0.275, top, sx * 0.6125, top / 2, BZ, 0, bm);
+    plane(0.95, top - (LAND_Y + 2.0), 0, (top + LAND_Y + 2.0) / 2, BZ, 0, bm); }
+  // the door at the top (hinge group so stage.js can swing it: spec.door [[t, 0..1]])
+  const dw = 0.95, dh = 2.0, hinge = at(new THREE.Group(), -dw / 2, LAND_Y, BZ + 0.05); g.add(hinge);
+  const leaf = rbox(dw, dh, 0.06, '#6a4a2c', 0.01, { outline: 0.006 }); at(leaf, dw / 2, dh / 2, 0); hinge.add(leaf);
+  for (let k = 1; k < 4; k++) hinge.add(at(rbox(0.012, dh - 0.1, 0.07, '#3d2a18', 0.002, { outline: 0 }), k * dw / 4, dh / 2, 0));
+  hinge.add(at(mesh(new THREE.SphereGeometry(0.04, 12, 10), '#c7b27a', { outline: 0.004 }), dw - 0.12, 1.0, 0.06));
+  for (const s of [-1, 1]) g.add(at(rbox(0.07, dh + 0.1, 0.12, '#33271a', 0.01), s * (dw / 2 + 0.035), LAND_Y + dh / 2, BZ + 0.05));
+  g.add(at(rbox(dw + 0.14, 0.07, 0.12, '#33271a', 0.01), 0, LAND_Y + dh + 0.03, BZ + 0.05));
+  const behind = new THREE.Mesh(new THREE.PlaneGeometry(dw + 0.5, dh + 0.5), new THREE.MeshBasicMaterial({ color: '#ffe9bd' })); at(behind, 0, LAND_Y + dh / 2, BZ - 0.12); g.add(behind);  // light of the house behind the door
+  // dressing: pipes, a water heater, crates, a shelf, a hanging bulb
+  for (const [x, y] of [[-1.7, 2.35], [-1.5, 2.45], [1.6, 2.4]]) { const pipe = mesh(new THREE.CylinderGeometry(0.05, 0.05, FZ - STEP.z0, 10), '#7b5d49', { outline: 0.004 }); pipe.rotation.x = Math.PI / 2; at(pipe, x, y, (FZ + STEP.z0) / 2); g.add(pipe); }
+  g.add(at(mesh(new THREE.CylinderGeometry(0.34, 0.34, 1.35, 18), '#8e949c', { outline: 0.006 }), -1.75, 0.68, 3.4));
+  for (const [x, z, r] of [[1.7, 3.6, 0.2], [1.55, 2.8, -0.3], [1.8, 2.15, 0.1], [-0.9, 4.2, 0.4]]) { const c = rbox(0.6, 0.5, 0.5, '#8c6b44', 0.015, { outline: 0.005 }); c.rotation.y = r; at(c, x, 0.25, z); g.add(c); }
+  g.add(at(rbox(0.5, 1.6, 1.4, '#58442f', 0.01), 2.0, 0.8, 0.9));
+  const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.7, 4), mat('#111')); at(cord, 0, H - 0.35, 2.0); g.add(cord);
+  const bulbM = new THREE.MeshBasicMaterial({ color: '#ffd9a0' }), bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), bulbM); at(bulb, 0, H - 0.75, 2.0); g.add(bulb);
+  const bulbL = new THREE.PointLight('#ffb866', 7, 10, 1.5); at(bulbL, 0, H - 0.8, 2.0); bulbL.castShadow = true; bulbL.shadow.mapSize.set(1024, 1024); bulbL.shadow.bias = -0.002; g.add(bulbL);
+  const stairL = new THREE.PointLight('#ffcf8a', 2.2, 6, 1.6); at(stairL, 0, LAND_Y + 1.8, -2.2); g.add(stairL);  // light leaking from the house at the top
+  // a pale cellar window behind the ghost's spot: the silhouette stands in front of it
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.3), new THREE.MeshBasicMaterial({ color: '#5f78b0' })); at(win, 0, 1.2, FZ - 0.02); win.rotation.y = Math.PI; g.add(win);
+  const winL = new THREE.PointLight('#8fa8e8', 1.6, 6, 1.6); at(winL, 0, 1.5, FZ - 0.5); g.add(winL);
+  g.add(new THREE.HemisphereLight('#7f86a8', '#2f2c33', 1.7));
+  // the ghost meter: a black box with five lights (green green yellow orange red) and a small screen
+  const meter = new THREE.Group(); at(meter, ...meterAt); meter.rotation.y = Math.PI; g.add(meter);  // its lights face -z (toward the stairs and whoever holds it)
+  meter.add(rbox(0.19, 0.3, 0.06, '#15161b', 0.015, { outline: 0.005 }));
+  meter.add(at(rbox(0.1, 0.05, 0.01, '#1f3a2a', 0.004, { outline: 0 }), 0, 0.1, 0.033));
+  meter.add(at(mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.16, 6), '#15161b'), 0.07, 0.22, 0));
+  const COLS = ['#35e06a', '#35e06a', '#ffd23f', '#ff8a2f', '#ff2d2d'], lamps = COLS.map((c, i) => {
+    const m = new THREE.MeshBasicMaterial({ color: c }), l = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), m); at(l, 0, 0.045 - i * 0.04, 0.034); meter.add(l); return m; });
+  const glow = new THREE.PointLight('#35e06a', 0.6, 1.5, 2); at(glow, 0, 0.0, 0.2); meter.add(glow);
+  const sparks = Array.from({ length: 22 }, (_, k) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 5), new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true })); m.visible = false; g.add(m);
+    const a = k * 2.399, v = 0.8 + (k % 5) * 0.35; return { m, vx: Math.cos(a) * v, vy: 0.5 + (k % 4) * 0.5, vz: Math.sin(a) * v * 0.7 + 0.5 }; });
+  const kf = (arr, t, def = 0) => { let v = def; for (const [k, val] of arr || []) if (t >= k) v = val; return v; };
+  function update(t) {
+    const burst = tl.burst ?? 1e9, dead = t >= burst + 0.5, level = dead ? 0 : kf(tl.meter, t, 0);
+    const rate = 2 + level * 3.2, tick = (Math.sin(t * rate * 6.283) > 0.1) ? 1 : 0.55;
+    lamps.forEach((m, i) => { const on = i < Math.ceil(level) && !dead; m.color.set(COLS[i]).multiplyScalar(on ? tick : 0.06); });
+    glow.intensity = dead ? 0 : (level > 0 ? 0.7 * tick : 0.1); glow.color.set(COLS[Math.max(0, Math.min(4, Math.ceil(level) - 1))]);
+    const k = t - burst;
+    sparks.forEach((s, i) => { s.m.visible = k >= 0 && k < 0.55; if (s.m.visible) { s.m.position.set(meterAt[0] + s.vx * k, meterAt[1] + s.vy * k - 3.2 * k * k, meterAt[2] + s.vz * k); s.m.material.opacity = 1 - k / 0.55; } });
+    if (k >= 0 && k < 0.12) { glow.intensity = 6; glow.color.set('#ffb35c'); }
+    const b = kf(tl.bulb, t, 1); bulbL.intensity = 7 * b; stairL.intensity = 2.2 * b; bulbM.color.set('#ffd9a0').multiplyScalar(0.15 + 0.85 * b);
+    behind.visible = !(tl.hideBehind && t >= tl.hideBehind);
+  }
+  return { group: g, door: hinge, bg: '#050508', fog: ['#0a0a10', 6, 14], floorY: basementFloorY, update,
+    bounds: { x: [-2.0, 2.0], z: [-4.1, 4.4], y: LAND_Y + 2.2 },
+    cams: {
+      wide: { pos: [0, 0.95, 1.9], look: [0, 1.3, -2.2], fov: 72 },
+      run: { pos: [0, 1.0, 0.6], look: [0, 2.6, -4.0], fov: 70 },
+      up: { pos: [0.55, 0.9, -0.1], look: [-0.05, LAND_Y - 0.25, -3.1], fov: 70 },
+      meter: { pos: [0, 1.1, 1.25], look: [meterAt[0], meterAt[1], meterAt[2]], fov: 42 },
+      top: { pos: [0, LAND_Y + 1.1, -3.2], look: [0.05, LAND_Y + 1.05, BZ], fov: 82 },
+      down: { pos: [0.1, LAND_Y + 1.35, -3.6], look: [0, 1.4, 3.6], fov: 58 },
+    },
+    spots: { meter: new THREE.Vector3(...meterAt), door: new THREE.Vector3(0, LAND_Y + 1.1, BZ), bottom: new THREE.Vector3(0, 1.0, 3.0), top: new THREE.Vector3(0, LAND_Y + 1.1, -3.9),
+             stairs: new THREE.Vector3(0, 1.2, -2.2), down: new THREE.Vector3(0, 0.9, 3.4) } };
+}
+
+export const SETS = { classroom, hallway, basement };
