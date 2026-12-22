@@ -76,8 +76,10 @@ function car(o = {}) {
   box(1.6, 0.06, 2.7, '#3a4364', 0, 1.82, 0, 0);                      // roof
   box(1.6, 0.1, 2.7, '#171a26', 0, -0.05, 0, 0);                      // floor
   box(1.6, 0.9, 0.2, SEAT, 0, 0.55, 0.95); box(1.5, 0.24, 0.6, SEAT, 0, 0.3, 0.55);   // your bench
-  for (const x of [-0.4, 0.4]) { box(0.58, 0.9, 0.2, SEAT, x, 0.75, -0.95); box(0.3, 0.24, 0.14, SEAT, x, 1.33, -0.97); }   // front seats + headrests
+  for (const x of [-0.4, 0.4]) { box(0.54, 0.74, 0.2, SEAT, x, 0.67, -0.95); box(0.24, 0.16, 0.12, SEAT, x, 1.12, -0.96); }   // front seats + headrests
   box(1.6, 0.4, 0.4, '#1f2536', 0, 0.85, -1.75);                      // dashboard
+  for (const x of [-0.76, 0.76]) box(0.09, 0.85, 0.1, BODY, x, 1.38, -1.72);   // windscreen pillars
+  const wheel = mesh(new THREE.TorusGeometry(0.19, 0.026, 12, 36), '#14151c', { outline: 0.003 }); wheel.position.set(-0.4, 1.0, -1.5); wheel.rotation.x = -0.35; g.add(wheel);
   // glass: barely-there panes, with drops and runs on yours
   const drops = canvasTex(512, 320, (c, w, h) => { let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     c.fillStyle = 'rgba(150,180,230,0.07)'; c.fillRect(0, 0, w, h);
@@ -88,20 +90,26 @@ function car(o = {}) {
   // ---- outside (left): wet ground, canopy with strip lights, two pumps, the lit shop
   const ground = mesh(new THREE.BoxGeometry(30, 0.1, 30), '#1a2031', { outline: 0 }); ground.position.set(-15.9, -0.35, 0); outside.add(ground);
   for (const [x, z, l] of [[-3.2, -1.4, 2.4], [-5.5, 1.6, 1.8], [-8, -0.5, 3]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(l * 0.5, 0.12), new THREE.MeshBasicMaterial({ color: '#8fb4e8', transparent: true, opacity: 0.3 })); p.rotation.x = -Math.PI / 2; p.position.set(x, -0.29, z); outside.add(p); }
-  box(5, 0.25, 8, '#8e2f36', -5.2, 3.1, 0, 0.01, outside);
-  for (const z of [-1.8, 1.8]) { const lp = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.04, 0.3), new THREE.MeshBasicMaterial({ color: '#eaf4ff' })); lp.position.set(-4.8, 2.96, z); outside.add(lp);
-    const l = new THREE.PointLight('#cfe2ff', 9, 9, 1.3); l.position.set(-3.6, 2.7, z); outside.add(l);
-    box(0.16, 3.4, 0.16, '#c9cdd8', -5.4, 1.35, z * 1.7, 0.006, outside); }
-  for (const z of [-1.3, 1.5]) { box(0.45, 1.5, 0.7, '#c4383f', -3.6, 0.4, z, 0.008, outside); box(0.47, 0.34, 0.52, '#e9eef7', -3.6, 0.85, z, 0.004, outside);
-    const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.16), new THREE.MeshBasicMaterial({ color: '#123048' })); sc.rotation.y = Math.PI / 2; sc.position.set(-3.36, 0.86, z); outside.add(sc); }
-  box(1.5, 3.0, 9, '#394260', -10.6, 1.2, 0, 0.012, outside);
-  const win = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.7), new THREE.MeshBasicMaterial({ color: '#ffd489' })); win.rotation.y = Math.PI / 2; win.position.set(-9.83, 1.15, -0.6); outside.add(win);
-  for (let z = -3.3; z < 2.2; z += 1.08) box(0.06, 1.75, 0.07, '#2a2f45', -9.8, 1.15, z, 0, outside);
-  const sign = texPlane(2.6, 0.55, canvasTex(512, 108, (c, w, h) => { c.fillStyle = '#10182e'; c.fillRect(0, 0, w, h); c.fillStyle = '#ff6b5e'; c.font = "66px 'HF Brand'"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GAS · 24H', w / 2, h / 2 + 4); }), { emissive: 0.9 });
-  sign.rotation.y = Math.PI / 2; sign.position.set(-9.8, 2.4, -0.6); outside.add(sign);
+  // the supermarket lot: lamp posts, painted bays, parked cars, the lit store
+  const glow = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: c })); m.position.set(x, y, z); outside.add(m); };
+  for (const [x, z] of [[-4.8, -3.6], [-4.8, 3.4]]) { box(0.14, 4, 0.14, '#c9cdd8', x, 1.7, z, 0.006, outside); glow(0.7, 0.12, 0.3, '#eaf4ff', x + 0.25, 3.7, z);
+    const l = new THREE.PointLight('#cfe2ff', 14, 11, 1.3); l.position.set(x + 1, 3.1, z * 0.6); outside.add(l); }
+  for (const z of [-7.5, -4.8, -2.1, 2.1, 4.8, 7.5]) glow(3, 0.01, 0.08, '#8d9cc4', -5.2, -0.29, z);
+  const parked = (x, z, c, h = 0.55) => { box(2.6, h, 1.15, c, x, h / 2 - 0.05, z, 0.008, outside); box(1.5, 0.45, 1.05, c, x - 0.15, h + 0.15, z, 0.008, outside);
+    glow(1.1, 0.24, 1.07, '#27406a', x - 0.15, h + 0.17, z); for (const dx of [-0.85, 0.85]) for (const dz of [-0.55, 0.55]) box(0.5, 0.46, 0.18, '#101218', x + dx, -0.07, z + dz, 0.004, outside);
+    for (const dz of [-0.38, 0.38]) glow(0.04, 0.1, 0.18, '#ff5a4a', x + 1.31, h * 0.6, z + dz); };
+  parked(-5.3, -2.3, '#1f6f6a', 1.15); parked(-5.4, 3.6, '#8b3a52'); parked(-5.2, -6.2, '#3f5a9a'); parked(-5.3, 6.3, '#6b6f7c');
+  for (const z of [1.5, 2.1]) { box(0.55, 0.3, 0.4, '#aeb6c8', -7.6, 0.45, z - 3.9, 0.006, outside); box(0.06, 0.5, 0.06, '#aeb6c8', -7.4, 0.15, z - 3.9, 0.003, outside); }   // carts
+  box(1.5, 3.9, 14, '#4a5378', -10.6, 1.65, 0, 0.012, outside);
+  box(0.5, 0.18, 14.2, '#2f7d5b', -9.75, 2.2, 0, 0.008, outside);   // the awning
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 1.85), new THREE.MeshBasicMaterial({ color: '#ffe0a0' })); win.rotation.y = Math.PI / 2; win.position.set(-9.83, 1.0, -2.2); outside.add(win);
+  for (let z = -6.9; z < 2.6; z += 1.18) box(0.06, 1.9, 0.07, '#2a2f45', -9.8, 1.0, z, 0, outside);
+  for (let z = -6.3; z < 2; z += 1.18) box(0.04, 0.35, 0.8, '#b5764f', -9.81, 0.3, z, 0, outside);   // shelves behind the glass
+  const sign = texPlane(5.2, 0.82, canvasTex(1024, 160, (c, w, h) => { c.fillStyle = '#10301f'; c.fillRect(0, 0, w, h); c.fillStyle = '#d9ffb0'; c.font = "80px 'HF Brand'"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('FRESHWAY MARKET', w / 2, h / 2 + 6); }), { emissive: 0.95 });
+  sign.rotation.y = Math.PI / 2; sign.position.set(-9.75, 2.85, -0.4); outside.add(sign);
   // rain: short bright streaks outside the glass, falling (positions come from t, so renders are repeatable)
   const N = 420, pos = new Float32Array(N * 6), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const rain = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: '#a9c6f5', transparent: true, opacity: 0.5 })); rain.frustumCulled = false; outside.add(rain);
+  const rain = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: '#a9c6f5', transparent: true, opacity: 0.5 })); rain.frustumCulled = false; g.add(rain);   // rain stays put while the lot swings past
   box(0.08, 2.1, 1.0, '#ffe7b0', -9.79, 0.7, 2.7, 0.006, outside);   // the shop door
   // the dark shape by the pump: slides out from behind it, never pops in. keys [[t, x, z, visible]]
   const sh = o.shadow ? shade({ height: 1.75 }) : null; if (sh) outside.add(sh);
@@ -117,7 +125,10 @@ function car(o = {}) {
   const key = (keys, t) => { if (!keys?.length) return null; if (t <= keys[0][0]) return keys[0].slice(1);
     for (let i = 1; i < keys.length; i++) if (t < keys[i][0]) { const a = keys[i - 1], b = keys[i]; let k = (t - a[0]) / (b[0] - a[0]); k = k * k * (3 - 2 * k); return a.slice(1).map((v, j) => v + (b[j + 1] - v) * k); }
     return keys[keys.length - 1].slice(1); };
+  const rear = new THREE.PointLight('#ffd9b8', 0, 3.2, 1.3); rear.position.set(-0.4, 1.35, 0.5); g.add(rear);   // lights faces while the camera sits behind the seats
   const place = (t) => {
+    if (o.rear) rear.intensity = 0.8 * Math.max(0, Math.min(1, (o.rear - t) / 0.8));
+    const dv = key(o.drive, t); if (dv) { outside.rotation.y = dv[0]; outside.position.z = -dv[1]; }   // driving in and swinging into the bay
     if (sh) { const [x, z, v] = key(o.shadow, t); sh.visible = v > 0.5; sh.position.set(x, -0.3, z); }
     const rp = o.ripple, at = rp?.at.find(x => t >= x - 0.001 && t < x + 0.2); ring.visible = at !== undefined;
     if (ring.visible) { const a = Math.max(0, t - at) / 0.2; ring.position.set(-0.772, rp.point[0], rp.point[1]); ring.scale.setScalar(0.7 + a * 0.9); ring.material.opacity = 0.9 * (1 - a); }
@@ -126,7 +137,7 @@ function car(o = {}) {
     arm.position.copy(from).addScaledVector(d, 0.5); arm.scale.y = len; arm.quaternion.setFromUnitVectors(V(0, 1, 0), d.clone().normalize());
     cuff.position.copy(h).addScaledVector(d, -0.04 / len); cuff.quaternion.copy(arm.quaternion); palm.position.copy(h); for (const [f, dz] of fingers) f.position.set(h.x - 0.035, h.y + 0.008, h.z + dz);
   };
-  const update = (t) => { place(t); for (let i = 0; i < N; i++) { const x = -1.0 - ((i * 0.618) % 1) * 5.5, z = ((i * 0.377) % 1) * 9 - 4.5, y = 3 - ((t * 5 + i * 0.137 * 3.3) % 3.3);
+  const update = (t) => { place(t); for (let i = 0; i < N; i++) { const ahead = i % 3 === 0, x = ahead ? ((i * 0.618) % 1) * 6 - 3 : -1.0 - ((i * 0.618) % 1) * 5.5, z = ahead ? -2.1 - ((i * 0.377) % 1) * 5 : ((i * 0.377) % 1) * 9 - 4.5, y = 3 - ((t * 5 + i * 0.137 * 3.3) % 3.3);
     pos.set([x, y, z, x, y - 0.16, z + 0.012], i * 6); } geo.attributes.position.needsUpdate = true; };
   const dome = new THREE.PointLight('#ffcf9a', 0.5, 2.2, 1.6); dome.position.set(0.25, 1.65, -0.35); g.add(dome);
   const fill = new THREE.PointLight('#8ea6e8', 1.3, 2.6, 1.4); fill.position.set(0.1, 1.0, -0.2); g.add(fill);   // the door and seats read instead of going black

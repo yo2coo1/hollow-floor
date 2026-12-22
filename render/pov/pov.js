@@ -342,7 +342,13 @@ export function buildPov(spec, aspect) {
     cam.position.copy(camPos);
     cam.rotation.set(0, 0, 0, 'YXZ');
     cam.rotation.y = -(yaw + ny + jy) * D; cam.rotation.x = (pitch + np - jp) * D; cam.rotation.z = nr * D * 0.6;
-    cam.fov = spec.fov ?? 100; cam.updateProjectionMatrix();
+    cam.fov = spec.fov ?? 100;
+    // cine: [[t, x, y, z, yaw, pitch, fov, mix]] a camera outside your head; mix 1 = there, 0 = your eyes
+    const ci = kf(spec.cine, t, null), mix = ci ? ci[6] : 0;
+    if (mix > 0) { const L = (a, b) => a + (b - a) * mix;
+      cam.position.set(L(camPos.x, ci[0]), L(camPos.y, ci[1] + noise(t, 5) * 0.008), L(camPos.z, ci[2])); camPos.copy(cam.position);
+      cam.rotation.y = -(L(yaw, ci[3]) + ny * 0.5) * D; cam.rotation.x = (L(pitch, ci[4]) + np * 0.5) * D; cam.fov = L(cam.fov, ci[5]); }
+    A.right.visible = mix < 0.05; cam.updateProjectionMatrix();
 
     // ---- your hands: flashlight held forward-right, lags the view a touch and bobs with the steps; the left hand per spec
     const lag = (k) => noise(t - 0.15, k) * 0.012 * sw;
@@ -401,6 +407,9 @@ export function buildPov(spec, aspect) {
       }
       const fear = c === C.monster ? 0 : (spec.fear?.[who] ?? 0.8);
       act(c, t, { look: camPos.clone(), talk, fear, blinkSeed: i.seed, walkPhase: moving && !moving.jumps ? t * (moving.run ? 14 : 8) : null });
+      if (spec.cast[who].sit) { c.legs.forEach(l => { l.hip.rotation.x = -1.45; l.knee.rotation.x = 1.45; l.foot.rotation.x = 0; });
+        c.arms.forEach(a => { a.shoulder.rotation.x = spec.cast[who].sit === 'wheel' ? -0.95 : -0.35; a.elbow.rotation.x = -0.75; });
+        const tn = kf(spec.turn?.[who], t, [0, 0]); c.spine.rotation.y = tn[0]; c.neck.rotation.y = tn[1]; c.headG.rotation.y = 0; }
       const lean = kf(spec.lean?.[who], t, null); if (lean) { c.spine.rotation.x = lean[0]; c.neck.rotation.x = -lean[0] * 0.6; }
       if (spec.cast[who].bag) { const b = c.arms[1]; b.shoulder.rotation.x = -0.45; b.elbow.rotation.x = -1.5; }
       if (spec.cast[who].walkie) { c.arms[0].shoulder.rotation.x = -0.45; c.arms[0].elbow.rotation.x = -1.5; }
